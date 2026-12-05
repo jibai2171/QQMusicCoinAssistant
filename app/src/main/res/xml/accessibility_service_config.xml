@@ -3,5 +3,5 @@
     android:accessibilityFeedbackType="feedbackGeneric"
     android:notificationTimeout="300"
     android:canRetrieveWindowContent="true"
-    android:description="用于识别QQ音乐当前页面是否包含任务相关文字；不会自动点击、播放或提交任务。"
+    android:description="@string/accessibility_service_description"
     android:packageNames="com.tencent.qqmusic" />
