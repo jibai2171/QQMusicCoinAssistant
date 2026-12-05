@@ -63,13 +63,13 @@ Android 原生 Java 项目，面向 Android 15/16/17；最低支持 Android 6.0�
 ### GitHub Actions 云端编译
 1. 将本项目文件上传到你自己的 GitHub 仓库（默认分支 `main`）。
 2. 打开仓库的 **Actions** 页面，选择 **Build Android APK**。
-3. 点击 **Run workflow**。工作流会安装 JDK、Gradle 和 Android SDK 并执行 `gradle assembleDebug`。
-4. 成功后打开该次运行记录，在 Artifacts 中下载 `QQMusicCoinAssistant-V1.9.9-debug-apk`，解压得到 `app-debug.apk`。
+3. 点击 **Run workflow**。工作流会安装 JDK、Gradle 和 Android SDK；普通推送及手动运行构建固定签名的 Release APK，Pull Request 仅构建 Debug APK。
+4. 成功后打开该次运行记录，在 Artifacts 中下载 `QQMusicCoinAssistant-V1.9.9-apk`，解压得到 `app-release.apk`。
 
-推送到 `main` 分支也会自动触发构建。当前交付环境无法访问外网，且没有 Android SDK/Gradle，因此本次没有声称已完成 APK 编译或真机测试。
+推送到 `main` 分支也会自动触发构建。，因此本次没有声称已完成 APK 编译或真机测试。
 
 ## 安装与使用
-1. 在 Android 手机上安装 `app-debug.apk`，按系统提示允许安装此来源的应用。
+1. 在 Android 手机上安装 `app-release.apk`，按系统提示允许安装此来源的应用。
 2. 打开助手，点击“打开无障碍设置”，由用户自行启用“QQ音乐任务页面识别辅助”。
 3. 打开 QQ 音乐的金币/任务页面；返回助手点击“刷新识别状态”。
 4. 根据 QQ 音乐实际反馈手动勾选任务、录入金币。
@@ -81,7 +81,7 @@ Android 原生 Java 项目，面向 Android 15/16/17；最低支持 Android 6.0�
 - minSdk：23
 - versionName：1.9.9
 - versionCode：19
-- APK 类型：debug 构建，非 Play 商店发布签名。
+- APK 类型：Release 构建，使用 GitHub Secrets 中配置的固定签名密钥签名；非 Play 商店发布版本。
 
 
 ### V1.9.2 修订

@@ -6,3 +6,10 @@ local.properties
 *.iml
 .idea/
 .DS_Store
+
+# Signing keys
+*.jks
+*.keystore
+
+# Encoded signing key
+*.base64

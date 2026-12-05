@@ -37,7 +37,7 @@ assert "versionCode：19" in readme
 assert "versionName：1.9.9" in readme
 assert "versionCode：16" not in readme
 assert "pull_request:" in workflow
-assert "QQMusicCoinAssistant-V1.9.9-debug-apk" in workflow
+assert "QQMusicCoinAssistant-V1.9.9-apk" in workflow
 manifest = ET.parse(ROOT / "app/src/main/AndroidManifest.xml").getroot()
 android_ns = "{http://schemas.android.com/apk/res/android}"
 permissions = {node.attrib.get(android_ns + "name") for node in manifest.findall("uses-permission")}
