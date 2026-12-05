@@ -1,6 +1,7 @@
 package com.example.qqmusicassistant;
 
 import android.app.Activity;
+import android.app.TimePickerDialog;
 import android.app.AlertDialog;
 import android.content.Intent;
 import android.content.SharedPreferences;
@@ -35,6 +36,7 @@ public class MainActivity extends Activity {
         super.onCreate(state);
         prefs = getSharedPreferences(PREF, MODE_PRIVATE);
         ensureToday();
+        if (prefs.getBoolean("daily_reminder_enabled", false)) ReminderReceiver.scheduleNext(this);
         buildUi();
     }
     @Override protected void onResume() { super.onResume(); if (prefs != null) refresh(); }
@@ -62,7 +64,7 @@ public class MainActivity extends Activity {
             });
         }
         TextView title = new TextView(this); title.setText("♫  QQ音乐金币助手"); title.setTextSize(24); title.setTypeface(null,Typeface.BOLD); title.setTextColor(Color.rgb(27,45,55)); root.addView(title);
-        TextView sub = new TextView(this); sub.setText("V1.9.8  ·  限制扫描资源并确保窗口节点释放"); sub.setTextSize(13); sub.setTextColor(Color.GRAY); sub.setPadding(0,dp(5),0,dp(16)); root.addView(sub);
+        TextView sub = new TextView(this); sub.setText("V1.9.9  ·  自定义每日提醒时间"); sub.setTextSize(13); sub.setTextColor(Color.GRAY); sub.setPadding(0,dp(5),0,dp(16)); root.addView(sub);
         LinearLayout panel = panel();
         TextView h = text("今日任务进度",17,true); panel.addView(h);
         dayLabel = text(today(),12,false); dayLabel.setTextColor(Color.GRAY); dayLabel.setPadding(0,dp(4),0,0); panel.addView(dayLabel);
@@ -113,7 +115,8 @@ public class MainActivity extends Activity {
         reminderStatus.setPadding(0,dp(6),0,dp(4));
         reminderPanel.addView(reminderStatus);
         LinearLayout.LayoutParams reminderLp = new LinearLayout.LayoutParams(-1,-2); reminderLp.topMargin=dp(12); root.addView(reminderPanel,reminderLp);
-        addButton(root,"开启 / 关闭每日 20:00 提醒",v -> toggleReminder());
+        addButton(root,"设置每日提醒时间",v -> chooseReminderTime());
+        addButton(root,"开启 / 关闭每日提醒",v -> toggleReminder());
         addButton(root,"清除最近识别记录",v -> { prefs.edit().remove("last_match").remove("last_match_time").remove("last_match_count").remove("recognition_history").putBoolean("recognition_seen",false).apply(); refresh(); Toast.makeText(this,"识别记录已清除",Toast.LENGTH_SHORT).show(); });
         addButton(root,"重置今日任务记录",v -> { SharedPreferences.Editor e=prefs.edit(); for(int i=0;i<TASKS.length;i++) e.putBoolean(taskKey(i,today()),false); e.apply(); refresh(); Toast.makeText(this,"今日记录已重置",Toast.LENGTH_SHORT).show(); });
         LinearLayout info = panel();
@@ -180,10 +183,27 @@ public class MainActivity extends Activity {
                 : "尚未开启：点击下方按钮，在系统设置中启用识别服务。开启后返回本软件即可刷新状态。");
         accessibilityStatus.setTextColor(active ? Color.rgb(22,130,105) : Color.GRAY);
     }
+    private int reminderHour() { return prefs.getInt("reminder_hour", 10); }
+    private int reminderMinute() { return prefs.getInt("reminder_minute", 0); }
+    private String reminderTimeText() {
+        return String.format(Locale.getDefault(), "%02d:%02d", reminderHour(), reminderMinute());
+    }
     private void updateReminderStatus() {
         if (reminderStatus == null) return;
         boolean enabled = prefs.getBoolean("daily_reminder_enabled", false);
-        reminderStatus.setText(enabled ? "已开启：每天 20:00 检查未完成任务并提醒" : "提醒未开启");
+        reminderStatus.setText((enabled ? "已开启：每天 " : "提醒未开启，设定时间：每天 ")
+                + reminderTimeText() + " 检查未完成任务并提醒");
+    }
+    private void chooseReminderTime() {
+        new TimePickerDialog(this, (view, hour, minute) -> {
+            prefs.edit().putInt("reminder_hour", hour)
+                    .putInt("reminder_minute", minute).apply();
+            if (prefs.getBoolean("daily_reminder_enabled", false))
+                ReminderReceiver.scheduleNext(this);
+            updateReminderStatus();
+            Toast.makeText(this, "每日提醒时间已设为 " + reminderTimeText(),
+                    Toast.LENGTH_SHORT).show();
+        }, reminderHour(), reminderMinute(), true).show();
     }
     private void toggleReminder() {
         boolean enabled = prefs.getBoolean("daily_reminder_enabled", false);
@@ -204,7 +224,7 @@ public class MainActivity extends Activity {
         prefs.edit().putBoolean("daily_reminder_enabled", true).apply();
         ReminderReceiver.scheduleNext(this);
         updateReminderStatus();
-        Toast.makeText(this, "每日 20:00 提醒已开启", Toast.LENGTH_SHORT).show();
+        Toast.makeText(this, "每日 " + reminderTimeText() + " 提醒已开启", Toast.LENGTH_SHORT).show();
     }
     @Override public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);

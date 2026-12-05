@@ -33,9 +33,11 @@ public class ReminderReceiver extends BroadcastReceiver {
     static void scheduleNext(Context context) {
         AlarmManager manager = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
         if (manager == null) return;
+        android.content.SharedPreferences prefs =
+                context.getSharedPreferences(PREF, Context.MODE_PRIVATE);
         Calendar next = Calendar.getInstance();
-        next.set(Calendar.HOUR_OF_DAY, 20);
-        next.set(Calendar.MINUTE, 0);
+        next.set(Calendar.HOUR_OF_DAY, prefs.getInt("reminder_hour", 10));
+        next.set(Calendar.MINUTE, prefs.getInt("reminder_minute", 0));
         next.set(Calendar.SECOND, 0);
         next.set(Calendar.MILLISECOND, 0);
         if (!next.after(Calendar.getInstance())) next.add(Calendar.DAY_OF_YEAR, 1);

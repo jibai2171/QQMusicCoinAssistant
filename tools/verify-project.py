@@ -17,21 +17,27 @@ build = (ROOT / "app/build.gradle").read_text(encoding="utf-8")
 readme = (ROOT / "README.md").read_text(encoding="utf-8")
 activity = (ROOT / "app/src/main/java/com/example/qqmusicassistant/MainActivity.java").read_text(encoding="utf-8")
 service = (ROOT / "app/src/main/java/com/example/qqmusicassistant/TaskAssistService.java").read_text(encoding="utf-8")
+reminder = (ROOT / "app/src/main/java/com/example/qqmusicassistant/ReminderReceiver.java").read_text(encoding="utf-8")
 workflow = (ROOT / ".github/workflows/build-apk.yml").read_text(encoding="utf-8")
 
-assert re.search(r"versionCode\s+18\b", build)
-assert re.search(r"versionName\s+'1\.9\.8'", build)
+assert re.search(r"versionCode\s+19\b", build)
+assert re.search(r"versionName\s+'1.9.9'", build)
 assert "V1.9.8" in readme and "1.9.7" in readme
-assert "V1.9.8" in activity
+assert "V1.9.9" in activity
+assert "TimePickerDialog" in activity and "chooseReminderTime" in activity
+assert 'prefs.getInt("reminder_hour", 10)' in activity
+assert 'prefs.getInt("reminder_minute", 0)' in activity
+assert 'prefs.getInt("reminder_hour", 10)' in reminder
+assert 'prefs.getInt("reminder_minute", 0)' in reminder
 assert "JavaVersion.VERSION_17" in build
 assert "Type.displayCutout()" in activity
 assert "assembleDebug" in workflow and "app/build/outputs/apk/debug/app-debug.apk" in workflow
 assert "sha256sum" in workflow
-assert "versionCode：18" in readme
-assert "versionName：1.9.8" in readme
+assert "versionCode：19" in readme
+assert "versionName：1.9.9" in readme
 assert "versionCode：16" not in readme
 assert "pull_request:" in workflow
-assert "QQMusicCoinAssistant-V1.9.8-debug-apk" in workflow
+assert "QQMusicCoinAssistant-V1.9.9-debug-apk" in workflow
 manifest = ET.parse(ROOT / "app/src/main/AndroidManifest.xml").getroot()
 android_ns = "{http://schemas.android.com/apk/res/android}"
 permissions = {node.attrib.get(android_ns + "name") for node in manifest.findall("uses-permission")}
