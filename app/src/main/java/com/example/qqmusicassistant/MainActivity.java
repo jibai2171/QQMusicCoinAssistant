@@ -1,0 +1,304 @@
+package com.example.qqmusicassistant;
+
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.os.Bundle;
+import android.provider.Settings;
+import android.view.View;
+import android.widget.Button;
+import android.widget.CheckBox;
+import android.widget.EditText;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+import android.widget.ScrollView;
+import android.widget.Toast;
+import android.text.InputType;
+import android.graphics.Color;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
+import java.text.SimpleDateFormat;
+import java.util.Date;
+import java.util.Locale;
+
+public class MainActivity extends Activity {
+    private static final String PREF = "coin_assistant";
+    private static final String[] TASKS = {"每日签到", "听歌任务", "浏览活动", "其他金币任务"};
+    private SharedPreferences prefs;
+    private TextView progress, recognition, dayLabel, history, coinSummary, coinTrend, recognitionHistory, reminderStatus, accessibilityStatus;
+    private CheckBox[] checks = new CheckBox[TASKS.length];
+    private LinearLayout taskList;
+    private String today() { return new SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(new Date()); }
+
+    @Override public void onCreate(Bundle state) {
+        super.onCreate(state);
+        prefs = getSharedPreferences(PREF, MODE_PRIVATE);
+        ensureToday();
+        buildUi();
+    }
+    @Override protected void onResume() { super.onResume(); if (prefs != null) refresh(); }
+
+    private void ensureToday() {
+        String d = today();
+        if (!d.equals(prefs.getString("date", ""))) {
+            // Keep dated records so the user can review the previous seven days.
+            prefs.edit().putString("date", d).apply();
+        }
+    }
+    private void buildUi() {
+        LinearLayout root = new LinearLayout(this); root.setOrientation(LinearLayout.VERTICAL);
+        root.setPadding(dp(20),dp(26),dp(20),dp(22)); root.setBackgroundColor(Color.rgb(247,249,250));
+        // Android 15 enforces edge-to-edge for apps targeting API 35. Apply system-bar
+        // insets to the scrolling content so controls remain visible and tappable.
+        if (android.os.Build.VERSION.SDK_INT >= 30) {
+            getWindow().setDecorFitsSystemWindows(false);
+            root.setOnApplyWindowInsetsListener((view, insets) -> {
+                android.graphics.Insets bars = insets.getInsets(android.view.WindowInsets.Type.systemBars()
+                        | android.view.WindowInsets.Type.displayCutout());
+                view.setPadding(dp(20) + bars.left, dp(26) + bars.top,
+                        dp(20) + bars.right, dp(22) + bars.bottom);
+                return insets;
+            });
+        }
+        TextView title = new TextView(this); title.setText("♫  QQ音乐金币助手"); title.setTextSize(24); title.setTypeface(null,Typeface.BOLD); title.setTextColor(Color.rgb(27,45,55)); root.addView(title);
+        TextView sub = new TextView(this); sub.setText("V1.9.8  ·  限制扫描资源并确保窗口节点释放"); sub.setTextSize(13); sub.setTextColor(Color.GRAY); sub.setPadding(0,dp(5),0,dp(16)); root.addView(sub);
+        LinearLayout panel = panel();
+        TextView h = text("今日任务进度",17,true); panel.addView(h);
+        dayLabel = text(today(),12,false); dayLabel.setTextColor(Color.GRAY); dayLabel.setPadding(0,dp(4),0,0); panel.addView(dayLabel);
+        progress = text("已记录完成 0 / 4 项",15,true); progress.setTextColor(Color.rgb(22,130,105)); progress.setPadding(0,dp(10),0,dp(5)); panel.addView(progress);
+        root.addView(panel);
+
+        LinearLayout coinPanel = panel();
+        coinPanel.addView(text("金币收益统计",17,true));
+        coinSummary = text("今日记录：0 金币\n近 7 天累计：0 金币",14,false);
+        coinSummary.setTextColor(Color.rgb(190,125,20)); coinSummary.setPadding(0,dp(8),0,dp(4));
+        coinPanel.addView(coinSummary);
+        LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(-1,-2); cp.topMargin=dp(12); root.addView(coinPanel,cp);
+
+        LinearLayout trendPanel = panel();
+        trendPanel.addView(text("近 7 天趋势",16,true));
+        coinTrend = text("正在计算趋势…",13,false);
+        coinTrend.setTextColor(Color.rgb(75,90,96));
+        coinTrend.setPadding(0,dp(8),0,0);
+        trendPanel.addView(coinTrend);
+        LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(-1,-2); tp.topMargin=dp(12); root.addView(trendPanel,tp);
+
+        TextView section = text("任务清单（完成后勾选）",17,true); section.setTextColor(Color.rgb(35,48,55)); section.setPadding(0,dp(18),0,dp(8)); root.addView(section);
+        taskList = new LinearLayout(this); taskList.setOrientation(LinearLayout.VERTICAL); root.addView(taskList);
+        for (int i=0;i<TASKS.length;i++) {
+            final int index=i; CheckBox cb = new CheckBox(this); cb.setText(TASKS[i]); cb.setTextSize(15); cb.setTextColor(Color.DKGRAY); cb.setPadding(dp(8),dp(8),dp(8),dp(8));
+            cb.setOnCheckedChangeListener((button, checked) -> { prefs.edit().putBoolean(taskKey(index, today()),checked).apply(); updateProgress(); updateHistory(); updateTrend(); });
+            checks[i]=cb; taskList.addView(cb);
+        }
+        LinearLayout histPanel = panel();
+        histPanel.addView(text("最近 7 天记录",15,true));
+        history = text("暂无历史记录",13,false); history.setTextColor(Color.GRAY); history.setPadding(0,dp(7),0,0); histPanel.addView(history);
+        LinearLayout.LayoutParams hp = new LinearLayout.LayoutParams(-1,-2); hp.topMargin=dp(12); root.addView(histPanel,hp);
+        addButton(root,"记录今日金币",v -> recordCoins());
+        addButton(root,"打开 QQ 音乐",v -> openMusic());
+        LinearLayout accessPanel = panel();
+        accessPanel.addView(text("无障碍识别服务",15,true));
+        accessibilityStatus = text("正在检查服务状态…",13,false);
+        accessibilityStatus.setTextColor(Color.GRAY);
+        accessibilityStatus.setPadding(0,dp(6),0,dp(4));
+        accessPanel.addView(accessibilityStatus);
+        LinearLayout.LayoutParams accessLp = new LinearLayout.LayoutParams(-1,-2); accessLp.topMargin=dp(12); root.addView(accessPanel,accessLp);
+        addButton(root,"打开无障碍设置",v -> startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)));
+        addButton(root,"刷新识别状态",v -> refresh());
+        LinearLayout reminderPanel = panel();
+        reminderPanel.addView(text("每日任务提醒",15,true));
+        reminderStatus = text("提醒未开启",13,false);
+        reminderStatus.setTextColor(Color.GRAY);
+        reminderStatus.setPadding(0,dp(6),0,dp(4));
+        reminderPanel.addView(reminderStatus);
+        LinearLayout.LayoutParams reminderLp = new LinearLayout.LayoutParams(-1,-2); reminderLp.topMargin=dp(12); root.addView(reminderPanel,reminderLp);
+        addButton(root,"开启 / 关闭每日 20:00 提醒",v -> toggleReminder());
+        addButton(root,"清除最近识别记录",v -> { prefs.edit().remove("last_match").remove("last_match_time").remove("last_match_count").remove("recognition_history").putBoolean("recognition_seen",false).apply(); refresh(); Toast.makeText(this,"识别记录已清除",Toast.LENGTH_SHORT).show(); });
+        addButton(root,"重置今日任务记录",v -> { SharedPreferences.Editor e=prefs.edit(); for(int i=0;i<TASKS.length;i++) e.putBoolean(taskKey(i,today()),false); e.apply(); refresh(); Toast.makeText(this,"今日记录已重置",Toast.LENGTH_SHORT).show(); });
+        LinearLayout info = panel();
+        TextView ih = text("页面识别状态",15,true); info.addView(ih);
+        recognition = text("尚未识别到QQ音乐任务页面",13,false); recognition.setTextColor(Color.GRAY); recognition.setPadding(0,dp(7),0,0); info.addView(recognition);
+        LinearLayout.LayoutParams ip = new LinearLayout.LayoutParams(-1,-2); ip.topMargin=dp(14); root.addView(info,ip);
+
+        LinearLayout recognitionPanel = panel();
+        recognitionPanel.addView(text("最近识别历史（最多 10 条）",15,true));
+        recognitionHistory = text("暂无识别历史",13,false);
+        recognitionHistory.setTextColor(Color.GRAY);
+        recognitionHistory.setPadding(0,dp(7),0,0);
+        recognitionPanel.addView(recognitionHistory);
+        LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(-1,-2); rp.topMargin=dp(12); root.addView(recognitionPanel,rp);
+        TextView note = text("说明：金币数量由你根据QQ音乐实际显示手动记录；任务完成状态也需按实际反馈手动勾选。无障碍服务仅读取QQ音乐可访问文字并分类显示关键词。本工具不自动点击、不循环播放、不伪造听歌记录，也不保证金币发放。",12,false);
+        note.setTextColor(Color.rgb(95,105,110)); note.setLineSpacing(dp(3),1f); note.setPadding(dp(2),dp(16),dp(2),0); root.addView(note);
+        ScrollView scroll = new ScrollView(this); scroll.setFillViewport(true); scroll.addView(root); setContentView(scroll); refresh();
+    }
+    private void refresh() {
+        ensureToday();
+        for(int i=0;i<TASKS.length;i++) checks[i].setChecked(prefs.getBoolean(taskKey(i, today()),false));
+        updateProgress(); updateHistory(); updateCoins(); updateTrend(); updateReminderStatus(); updateAccessibilityStatus();
+        String found=prefs.getString("last_match",""); long time=prefs.getLong("last_match_time",0);
+        if(time>0) {
+            int count = prefs.getInt("last_match_count", 0);
+            String level = count >= 3 ? "多类关键词命中" : count == 2 ? "两类关键词命中" : "单类关键词命中";
+            recognition.setText("识别分类："+found+"\n识别强度："+level+"\n最近检测："+new SimpleDateFormat("MM-dd HH:mm:ss",Locale.getDefault()).format(new Date(time))+"\n提示：关键词命中不等于任务已完成，请以QQ音乐页面状态为准。");
+        }
+        else recognition.setText("尚未识别到任务关键词。请在QQ音乐中打开相关任务页面，保持页面可见后再刷新。");
+        updateRecognitionHistory();
+    }
+    private void updateRecognitionHistory() {
+        if (recognitionHistory == null) return;
+        String raw = prefs.getString("recognition_history", "");
+        if (raw.isEmpty()) { recognitionHistory.setText("暂无识别历史"); return; }
+        StringBuilder out = new StringBuilder();
+        String[] items = raw.split("\\n");
+        SimpleDateFormat fmt = new SimpleDateFormat("MM-dd HH:mm:ss", Locale.getDefault());
+        for (String item : items) {
+            String[] parts = item.split("\\|", 2);
+            if (parts.length != 2) continue;
+            try {
+                long time = Long.parseLong(parts[0]);
+                if (out.length() > 0) out.append("\n");
+                out.append(fmt.format(new Date(time))).append("  ·  ").append(parts[1]);
+            } catch (NumberFormatException ignored) { }
+        }
+        recognitionHistory.setText(out.length() == 0 ? "暂无识别历史" : out.toString());
+    }
+    private String taskKey(int index, String date) { return "task_" + date + "_" + index; }
+    private String coinKey(String date) { return "coins_" + date; }
+    private void updateAccessibilityStatus() {
+        if (accessibilityStatus == null) return;
+        String expected = getPackageName() + "/" + TaskAssistService.class.getName();
+        String enabled = Settings.Secure.getString(getContentResolver(), Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES);
+        boolean active = false;
+        if (enabled != null) {
+            for (String component : enabled.split(":")) {
+                if (expected.equalsIgnoreCase(component)) { active = true; break; }
+            }
+        }
+        accessibilityStatus.setText(active
+                ? "已开启：仅识别 QQ 音乐页面公开的无障碍文字，不会自动点击或播放。"
+                : "尚未开启：点击下方按钮，在系统设置中启用识别服务。开启后返回本软件即可刷新状态。");
+        accessibilityStatus.setTextColor(active ? Color.rgb(22,130,105) : Color.GRAY);
+    }
+    private void updateReminderStatus() {
+        if (reminderStatus == null) return;
+        boolean enabled = prefs.getBoolean("daily_reminder_enabled", false);
+        reminderStatus.setText(enabled ? "已开启：每天 20:00 检查未完成任务并提醒" : "提醒未开启");
+    }
+    private void toggleReminder() {
+        boolean enabled = prefs.getBoolean("daily_reminder_enabled", false);
+        if (enabled) {
+            prefs.edit().putBoolean("daily_reminder_enabled", false).apply();
+            ReminderReceiver.cancel(this);
+            updateReminderStatus();
+            Toast.makeText(this, "每日提醒已关闭", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        if (android.os.Build.VERSION.SDK_INT >= 33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, 701);
+            return;
+        }
+        enableReminder();
+    }
+    private void enableReminder() {
+        prefs.edit().putBoolean("daily_reminder_enabled", true).apply();
+        ReminderReceiver.scheduleNext(this);
+        updateReminderStatus();
+        Toast.makeText(this, "每日 20:00 提醒已开启", Toast.LENGTH_SHORT).show();
+    }
+    @Override public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == 701) {
+            if (grantResults.length > 0 && grantResults[0] == android.content.pm.PackageManager.PERMISSION_GRANTED) enableReminder();
+            else Toast.makeText(this, "未获得通知权限，提醒无法显示", Toast.LENGTH_LONG).show();
+        }
+    }
+    private void recordCoins() {
+        EditText input = new EditText(this);
+        input.setInputType(InputType.TYPE_CLASS_NUMBER);
+        input.setSingleLine(true);
+        input.setHint("输入今天获得的金币数量");
+        int current = prefs.getInt(coinKey(today()), 0);
+        if (current > 0) input.setText(String.valueOf(current));
+        int pad = dp(20); input.setPadding(pad,pad,pad,pad);
+        new AlertDialog.Builder(this).setTitle("记录今日金币")
+            .setMessage("请按 QQ 音乐实际显示的数量填写。")
+            .setView(input)
+            .setNegativeButton("取消", (d,w) -> {})
+            .setPositiveButton("保存", (d,w) -> {
+                String value = input.getText().toString().trim();
+                if (value.isEmpty()) { Toast.makeText(this,"请输入金币数量",Toast.LENGTH_SHORT).show(); return; }
+                try {
+                    int amount = Integer.parseInt(value);
+                    if (amount < 0 || amount > 10000000) throw new NumberFormatException();
+                    prefs.edit().putInt(coinKey(today()), amount).apply();
+                    updateCoins(); updateTrend(); Toast.makeText(this,"金币记录已保存",Toast.LENGTH_SHORT).show();
+                } catch (NumberFormatException ex) { Toast.makeText(this,"请输入有效的非负整数",Toast.LENGTH_SHORT).show(); }
+            }).show();
+    }
+    private int coinsOn(String date) { return prefs.getInt(coinKey(date), 0); }
+    private void updateCoins() {
+        if (coinSummary == null) return;
+        java.text.SimpleDateFormat fmt = new SimpleDateFormat("yyyy-MM-dd", Locale.getDefault());
+        java.util.Calendar c = java.util.Calendar.getInstance(); int total = 0;
+        for (int d=0; d<7; d++) { total += coinsOn(fmt.format(c.getTime())); c.add(java.util.Calendar.DAY_OF_YEAR, -1); }
+        coinSummary.setText("今日记录：" + coinsOn(today()) + " 金币\n近 7 天累计：" + total + " 金币");
+    }
+    private void updateTrend() {
+        if (coinTrend == null) return;
+        java.text.SimpleDateFormat keyFmt = new SimpleDateFormat("yyyy-MM-dd", Locale.getDefault());
+        java.text.SimpleDateFormat labelFmt = new SimpleDateFormat("MM-dd", Locale.getDefault());
+        java.util.Calendar c = java.util.Calendar.getInstance();
+        int coinMax = 0, completedTotal = 0;
+        int[] coinValues = new int[7];
+        int[] taskValues = new int[7];
+        String[] labels = new String[7];
+        for (int i=0; i<7; i++) {
+            String date = keyFmt.format(c.getTime());
+            labels[i] = i == 0 ? "今天" : labelFmt.format(c.getTime());
+            coinValues[i] = coinsOn(date);
+            taskValues[i] = completedOn(date);
+            coinMax = Math.max(coinMax, coinValues[i]);
+            completedTotal += taskValues[i];
+            c.add(java.util.Calendar.DAY_OF_YEAR, -1);
+        }
+        int rate = Math.round(completedTotal * 100f / (7 * TASKS.length));
+        StringBuilder out = new StringBuilder();
+        out.append("近 7 天任务完成率：").append(rate).append("%（")
+           .append(completedTotal).append("/").append(7 * TASKS.length).append(" 项）");
+        out.append("\n每日金币：");
+        for (int i=6; i>=0; i--) {
+            int bars = coinMax == 0 ? 0 : Math.max(1, Math.round(coinValues[i] * 8f / coinMax));
+            out.append("\n").append(labels[i]).append("  ");
+            if (bars == 0) out.append("—");
+            else for (int j=0; j<bars; j++) out.append("▰");
+            out.append("  ").append(coinValues[i]);
+        }
+        out.append("\n提示：统计仅依据你手动录入和勾选的数据。");
+        coinTrend.setText(out.toString());
+    }
+    private int completedOn(String date) { int n=0; for(int i=0;i<TASKS.length;i++) if(prefs.getBoolean(taskKey(i,date),false)) n++; return n; }
+    private void updateProgress() { int n=completedOn(today()); progress.setText("已记录完成 "+n+" / "+TASKS.length+" 项"); }
+    private void updateHistory() {
+        if (history == null) return;
+        StringBuilder b = new StringBuilder();
+        java.text.SimpleDateFormat fmt = new SimpleDateFormat("yyyy-MM-dd", Locale.getDefault());
+        java.util.Calendar c = java.util.Calendar.getInstance();
+        int total = 0;
+        for (int d=0; d<7; d++) {
+            String date = fmt.format(c.getTime()); int n = completedOn(date); total += n;
+            if (d > 0) b.append("\n");
+            b.append(d == 0 ? "今天" : new SimpleDateFormat("MM-dd", Locale.getDefault()).format(c.getTime()));
+            b.append("：").append(n).append("/").append(TASKS.length).append(" 项");
+            c.add(java.util.Calendar.DAY_OF_YEAR, -1);
+        }
+        b.append("\n近 7 天累计：").append(total).append(" 项任务记录完成");
+        history.setText(b.toString());
+    }
+    private void openMusic() { Intent i=getPackageManager().getLaunchIntentForPackage("com.tencent.qqmusic"); if(i!=null) startActivity(i); else Toast.makeText(this,"未检测到QQ音乐，请先安装官方应用",Toast.LENGTH_LONG).show(); }
+    private LinearLayout panel() { LinearLayout l=new LinearLayout(this); l.setOrientation(LinearLayout.VERTICAL); l.setPadding(dp(15),dp(14),dp(15),dp(14)); l.setBackground(bg(Color.WHITE,16)); return l; }
+    private TextView text(String s,int size,boolean bold) { TextView t=new TextView(this); t.setText(s); t.setTextSize(size); t.setTextColor(Color.DKGRAY); if(bold)t.setTypeface(null,Typeface.BOLD); return t; }
+    private void addButton(LinearLayout root,String label,View.OnClickListener listener) { Button b=new Button(this); b.setText(label); b.setAllCaps(false); b.setTextSize(14); b.setTextColor(Color.WHITE); b.setBackground(bg(Color.rgb(22,145,119),13)); LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,dp(49)); lp.topMargin=dp(9); root.addView(b,lp); b.setOnClickListener(listener); }
+    private GradientDrawable bg(int color,int radius) { GradientDrawable d=new GradientDrawable(); d.setColor(color); d.setCornerRadius(dp(radius)); return d; }
+    private int dp(int x) { return (int)(x*getResources().getDisplayMetrics().density+0.5f); }
+}
