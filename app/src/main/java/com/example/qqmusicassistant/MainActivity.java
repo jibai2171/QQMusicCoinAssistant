@@ -75,7 +75,7 @@ public class MainActivity extends Activity {
             });
         }
         TextView title = new TextView(this); title.setText("♫  QQ音乐金币助手"); title.setTextSize(24); title.setTypeface(null,Typeface.BOLD); title.setTextColor(Color.rgb(27,45,55)); root.addView(title);
-        TextView sub = new TextView(this); sub.setText("V2.0.0  ·  自定义每日提醒时间"); sub.setTextSize(13); sub.setTextColor(Color.GRAY); sub.setPadding(0,dp(5),0,dp(16)); root.addView(sub);
+        TextView sub = new TextView(this); sub.setText("V2.0.1  ·  自定义每日提醒时间"); sub.setTextSize(13); sub.setTextColor(Color.GRAY); sub.setPadding(0,dp(5),0,dp(16)); root.addView(sub);
         LinearLayout panel = panel();
         TextView h = text("今日任务进度",17,true); panel.addView(h);
         dayLabel = text(today(),12,false); dayLabel.setTextColor(Color.GRAY); dayLabel.setPadding(0,dp(4),0,0); panel.addView(dayLabel);
@@ -385,6 +385,7 @@ public class MainActivity extends Activity {
                     values.put(entry.getKey(), item);
                 }
                 root.put("data", values);
+            root.put("checksum", sha256(canonicalJson(values)));
                 try (OutputStream out = getContentResolver().openOutputStream(data.getData())) {
                     if (out == null) throw new Exception("无法创建备份文件");
                     out.write(root.toString(2).getBytes("UTF-8"));
@@ -405,6 +406,17 @@ public class MainActivity extends Activity {
                     throw new Exception("备份文件格式不正确");
                 }
                 JSONObject values = root.getJSONObject("data");
+            String restoreMessage;
+            if (root.has("checksum")) {
+                String expected = root.getString("checksum");
+                String actual = sha256(canonicalJson(values));
+                if (!expected.matches("(?i)[0-9a-f]{64}") || !expected.equalsIgnoreCase(actual)) {
+                    throw new Exception("备份完整性校验失败，未恢复数据");
+                }
+                restoreMessage = "SHA-256 完整性校验通过。是否继续恢复？";
+            } else {
+                restoreMessage = "旧版备份没有完整性校验。是否继续恢复？";
+            }
                 Map<String, Object> restored = new HashMap<>();
                 java.util.Iterator<String> keys = values.keys();
                 while (keys.hasNext()) {
@@ -430,7 +442,7 @@ public class MainActivity extends Activity {
                 }
                 new AlertDialog.Builder(this)
                     .setTitle("确认恢复数据")
-                    .setMessage("恢复将替换当前任务、金币、提醒和识别记录，是否继续？")
+                    .setMessage(restoreMessage)
                     .setNegativeButton("取消", null)
                     .setPositiveButton("确认恢复", (dialog, which) -> {
                         SharedPreferences.Editor e = prefs.edit().clear();
@@ -462,6 +474,45 @@ public class MainActivity extends Activity {
         }
     }
 
-    private GradientDrawable bg(int color,int radius) { GradientDrawable d=new GradientDrawable(); d.setColor(color); d.setCornerRadius(dp(radius)); return d; }
+
+private String canonicalJson(Object value) throws Exception {
+    if (value instanceof JSONObject) {
+        JSONObject object = (JSONObject) value;
+        java.util.List<String> names = new java.util.ArrayList<>();
+        java.util.Iterator<String> it = object.keys();
+        while (it.hasNext()) names.add(it.next());
+        java.util.Collections.sort(names);
+        StringBuilder out = new StringBuilder("{");
+        for (int i = 0; i < names.size(); i++) {
+            if (i > 0) out.append(',');
+            String name = names.get(i);
+            out.append(JSONObject.quote(name)).append(':');
+            out.append(canonicalJson(object.get(name)));
+        }
+        return out.append('}').toString();
+    }
+    if (value instanceof JSONArray) {
+        JSONArray array = (JSONArray) value;
+        StringBuilder out = new StringBuilder("[");
+        for (int i = 0; i < array.length(); i++) {
+            if (i > 0) out.append(',');
+            out.append(canonicalJson(array.get(i)));
+        }
+        return out.append(']').toString();
+    }
+    if (value == JSONObject.NULL) return "null";
+    if (value instanceof String) return JSONObject.quote((String) value);
+    return String.valueOf(value);
+}
+
+private String sha256(String value) throws Exception {
+    byte[] bytes = java.security.MessageDigest.getInstance("SHA-256")
+        .digest(value.getBytes("UTF-8"));
+    StringBuilder out = new StringBuilder();
+    for (byte x : bytes) out.append(String.format(Locale.US, "%02x", x & 255));
+    return out.toString();
+}
+
+private GradientDrawable bg(int color,int radius) { GradientDrawable d=new GradientDrawable(); d.setColor(color); d.setCornerRadius(dp(radius)); return d; }
     private int dp(int x) { return (int)(x*getResources().getDisplayMetrics().density+0.5f); }
 }

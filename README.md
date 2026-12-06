@@ -79,8 +79,8 @@ Android 原生 Java 项目，面向 Android 15/16/17；最低支持 Android 6.0�
 - applicationId：`com.example.qqmusicassistant`
 - compileSdk / targetSdk：35
 - minSdk：23
-- versionName：1.9.9
-- versionCode：19
+- versionName: 2.0.1
+- versionCode: 21
 - APK 类型：Release 构建，使用 GitHub Secrets 中配置的固定签名密钥签名；非 Play 商店发布版本。
 
 
