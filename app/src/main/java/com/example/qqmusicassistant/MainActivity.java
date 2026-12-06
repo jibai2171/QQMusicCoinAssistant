@@ -63,7 +63,18 @@ public class MainActivity extends Activity {
     }
     private void buildUi() {
         LinearLayout root = new LinearLayout(this); root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(dp(20),dp(26),dp(20),dp(22)); root.setBackgroundColor(Color.rgb(247,249,250));
+        root.setPadding(dp(20),dp(26),dp(20),dp(22));
+        GradientDrawable pageBackground = new GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                new int[]{Color.rgb(20, 35, 86), Color.rgb(65, 55, 145), Color.rgb(20, 126, 153)});
+        root.setBackground(pageBackground);
+        if (android.os.Build.VERSION.SDK_INT >= 21) {
+            getWindow().setStatusBarColor(Color.TRANSPARENT);
+            getWindow().setNavigationBarColor(Color.TRANSPARENT);
+        }
+        if (android.os.Build.VERSION.SDK_INT >= 29) {
+            getWindow().setNavigationBarContrastEnforced(false);
+        }
         // Android 15 enforces edge-to-edge for apps targeting API 35. Apply system-bar
         // insets to the scrolling content so controls remain visible and tappable.
         if (android.os.Build.VERSION.SDK_INT >= 30) {
@@ -76,13 +87,28 @@ public class MainActivity extends Activity {
                 return insets;
             });
         }
-        TextView title = new TextView(this); title.setText("♫  QQ音乐金币助手"); title.setTextSize(24); title.setTypeface(null,Typeface.BOLD); title.setTextColor(Color.rgb(27,45,55)); root.addView(title);
-        TextView sub = new TextView(this); sub.setText("V2.0.1  ·  自定义每日提醒时间"); sub.setTextSize(13); sub.setTextColor(Color.GRAY); sub.setPadding(0,dp(5),0,dp(16)); root.addView(sub);
+        LinearLayout hero = panel();
+        hero.setPadding(dp(20), dp(19), dp(20), dp(18));
+        TextView title = new TextView(this);
+        title.setText("♫  QQ音乐金币助手");
+        title.setTextSize(24);
+        title.setTypeface(null, Typeface.BOLD);
+        title.setTextColor(Color.WHITE);
+        hero.addView(title);
+        TextView sub = new TextView(this);
+        sub.setText("V2.0.1  ·  自定义每日提醒时间");
+        sub.setTextSize(13);
+        sub.setTextColor(Color.rgb(232, 240, 255));
+        sub.setPadding(0, dp(6), 0, 0);
+        hero.addView(sub);
+        root.addView(hero);
         LinearLayout panel = panel();
         TextView h = text("今日任务进度",17,true); panel.addView(h);
         dayLabel = text(today(),12,false); dayLabel.setTextColor(Color.GRAY); dayLabel.setPadding(0,dp(4),0,0); panel.addView(dayLabel);
         progress = text("已记录完成 0 / 4 项",15,true); progress.setTextColor(Color.rgb(22,130,105)); progress.setPadding(0,dp(10),0,dp(5)); panel.addView(progress);
-        root.addView(panel);
+        LinearLayout.LayoutParams summaryLp = new LinearLayout.LayoutParams(-1, -2);
+        summaryLp.topMargin = dp(14);
+        root.addView(panel, summaryLp);
 
         LinearLayout coinPanel = panel();
         coinPanel.addView(text("金币收益统计",17,true));
@@ -108,12 +134,21 @@ LinearLayout trendPanel = panel();
         trendPanel.addView(coinTrend);
         LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(-1,-2); tp.topMargin=dp(12); root.addView(trendPanel,tp);
 
-        TextView section = text("任务清单（完成后勾选）",17,true); section.setTextColor(Color.rgb(35,48,55)); section.setPadding(0,dp(18),0,dp(8)); root.addView(section);
-        taskList = new LinearLayout(this); taskList.setOrientation(LinearLayout.VERTICAL); root.addView(taskList);
+        LinearLayout taskPanel = panel();
+        TextView section = text("任务清单（完成后勾选）",17,true);
+        section.setTextColor(Color.rgb(42, 54, 91));
+        section.setPadding(0, 0, 0, dp(8));
+        taskPanel.addView(section);
+        taskList = new LinearLayout(this);
+        taskList.setOrientation(LinearLayout.VERTICAL);
+        taskPanel.addView(taskList);
+        LinearLayout.LayoutParams taskPanelLp = new LinearLayout.LayoutParams(-1, -2);
+        taskPanelLp.topMargin = dp(14);
+        root.addView(taskPanel, taskPanelLp);
         for (int i=0;i<TASKS.length;i++){
             String category = i==0 ? "每日任务" : i==1 ? "听歌任务" : i==2 ? "活动任务" : "其他任务";
             TextView categoryTitle = text(category,14,true);
-            categoryTitle.setTextColor(Color.rgb(55,75,85));
+            categoryTitle.setTextColor(Color.rgb(76, 91, 139));
             categoryTitle.setPadding(0,dp(i==0?4:12),0,dp(2));
             taskList.addView(categoryTitle);
             final int index=i;
@@ -186,7 +221,7 @@ LinearLayout trendPanel = panel();
         recognitionPanel.addView(recognitionHistory);
         LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(-1,-2); rp.topMargin=dp(12); root.addView(recognitionPanel,rp);
         TextView note = text("说明：金币数量由你根据QQ音乐实际显示手动记录；任务完成状态也需按实际反馈手动勾选。无障碍服务仅读取QQ音乐可访问文字并分类显示关键词。本工具不自动点击、不循环播放、不伪造听歌记录，也不保证金币发放。",12,false);
-        note.setTextColor(Color.rgb(95,105,110)); note.setLineSpacing(dp(3),1f); note.setPadding(dp(2),dp(16),dp(2),0); root.addView(note);
+        note.setTextColor(Color.rgb(232, 239, 255)); note.setLineSpacing(dp(3),1f); note.setPadding(dp(2),dp(16),dp(2),0); root.addView(note);
         ScrollView scroll = new ScrollView(this); scroll.setFillViewport(true); scroll.addView(root); setContentView(scroll); refresh();
     }
     private void refresh() {
@@ -398,9 +433,39 @@ private void updateTrend() {
         history.setText(b.toString());
     }
     private void openMusic() { Intent i=getPackageManager().getLaunchIntentForPackage("com.tencent.qqmusic"); if(i!=null) startActivity(i); else Toast.makeText(this,"未检测到QQ音乐，请先安装官方应用",Toast.LENGTH_LONG).show(); }
-    private LinearLayout panel() { LinearLayout l=new LinearLayout(this); l.setOrientation(LinearLayout.VERTICAL); l.setPadding(dp(15),dp(14),dp(15),dp(14)); l.setBackground(bg(Color.WHITE,16)); return l; }
+    private LinearLayout panel() {
+        LinearLayout l = new LinearLayout(this);
+        l.setOrientation(LinearLayout.VERTICAL);
+        l.setPadding(dp(16), dp(15), dp(16), dp(15));
+        GradientDrawable glass = new GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                new int[]{Color.argb(205, 255, 255, 255), Color.argb(178, 225, 238, 255)});
+        glass.setCornerRadius(dp(22));
+        glass.setStroke(dp(1), Color.argb(205, 255, 255, 255));
+        l.setBackground(glass);
+        if (android.os.Build.VERSION.SDK_INT >= 21) l.setElevation(dp(5));
+        return l;
+    }
     private TextView text(String s,int size,boolean bold) { TextView t=new TextView(this); t.setText(s); t.setTextSize(size); t.setTextColor(Color.DKGRAY); if(bold)t.setTypeface(null,Typeface.BOLD); return t; }
-    private void addButton(LinearLayout root,String label,View.OnClickListener listener) { Button b=new Button(this); b.setText(label); b.setAllCaps(false); b.setTextSize(14); b.setTextColor(Color.WHITE); b.setBackground(bg(Color.rgb(22,145,119),13)); LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,dp(49)); lp.topMargin=dp(9); root.addView(b,lp); b.setOnClickListener(listener); }
+    private void addButton(LinearLayout root, String label, View.OnClickListener listener) {
+        Button b = new Button(this);
+        b.setText(label);
+        b.setAllCaps(false);
+        b.setTextSize(14);
+        b.setTypeface(null, Typeface.BOLD);
+        b.setTextColor(Color.WHITE);
+        GradientDrawable glassButton = new GradientDrawable(
+                GradientDrawable.Orientation.LEFT_RIGHT,
+                new int[]{Color.argb(205, 93, 111, 225), Color.argb(190, 31, 157, 183)});
+        glassButton.setCornerRadius(dp(17));
+        glassButton.setStroke(dp(1), Color.argb(210, 255, 255, 255));
+        b.setBackground(glassButton);
+        if (android.os.Build.VERSION.SDK_INT >= 21) b.setElevation(dp(3));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, dp(52));
+        lp.topMargin = dp(10);
+        root.addView(b, lp);
+        b.setOnClickListener(listener);
+    }
 
     // Keep backup history separate from the restorable app data so prefs.clear()
     // during restore cannot erase the local history.
