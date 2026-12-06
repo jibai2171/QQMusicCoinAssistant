@@ -322,7 +322,7 @@ LinearLayout trendPanel = panel();
         String found=prefs.getString("last_match",""); long time=prefs.getLong("last_match_time",0);
         if(time>0) {
             int count = prefs.getInt("last_match_count", 0);
-            String level = count >= 3 ? "多类关键词命中" : count == 2 ? "两类关键词命中" : "单类关键词命中";
+            String level = count <= 0 ? "未命中关键词" : count == 1 ? "单类关键词命中" : count == 2 ? "两类关键词命中" : "多类关键词命中";
             String taskStatus = prefs.getString("last_task_status", "尚无任务状态信息");
             recognition.setText("识别分类："+found+"\n识别强度："+level+"\n任务状态："+taskStatus+"\n最近检测："+new SimpleDateFormat("MM-dd HH:mm:ss",Locale.getDefault()).format(new Date(time))+"\n提示：文字识别仅提供线索，不代表任务已完成或金币已到账。");
         }
