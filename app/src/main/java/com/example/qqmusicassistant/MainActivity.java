@@ -493,6 +493,12 @@ private void updateTrend() {
                     }
                     restored.put(key, value);
                 }
+int coinRecordCount = 0;
+for (String key : restored.keySet()) {
+    if (key.startsWith("coins_")) coinRecordCount++;
+}
+restoreMessage += "\n备份数据条目：" + restored.size()
+        + "\n金币记录条目：" + coinRecordCount;
                 new AlertDialog.Builder(this)
                     .setTitle("确认恢复数据")
                     .setMessage(restoreMessage)
