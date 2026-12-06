@@ -44,6 +44,11 @@ public class MainActivity extends Activity {
     private CheckBox[] checks = new CheckBox[TASKS.length];
     private LinearLayout taskList;
     private String today() { return new SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(new Date()); }
+    private SharedPreferences themePrefs() { return getSharedPreferences(PREF + "_ui", MODE_PRIVATE); }
+    private boolean isDarkTheme() { return themePrefs().getBoolean("dark_theme", false); }
+    private int primaryTextColor() { return isDarkTheme() ? Color.rgb(245, 247, 255) : Color.rgb(35, 48, 70); }
+    private int secondaryTextColor() { return isDarkTheme() ? Color.rgb(202, 211, 235) : Color.rgb(75, 90, 110); }
+    private int mutedTextColor() { return isDarkTheme() ? Color.rgb(177, 190, 220) : Color.rgb(105, 116, 130); }
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -64,13 +69,20 @@ public class MainActivity extends Activity {
     private void buildUi() {
         LinearLayout root = new LinearLayout(this); root.setOrientation(LinearLayout.VERTICAL);
         root.setPadding(dp(20),dp(26),dp(20),dp(22));
+        boolean darkTheme = isDarkTheme();
         GradientDrawable pageBackground = new GradientDrawable(
                 GradientDrawable.Orientation.TL_BR,
-                new int[]{Color.rgb(20, 35, 86), Color.rgb(65, 55, 145), Color.rgb(20, 126, 153)});
+                darkTheme
+                        ? new int[]{Color.rgb(7, 12, 32), Color.rgb(25, 24, 66), Color.rgb(8, 48, 68)}
+                        : new int[]{Color.rgb(20, 35, 86), Color.rgb(65, 55, 145), Color.rgb(20, 126, 153)});
         root.setBackground(pageBackground);
         if (android.os.Build.VERSION.SDK_INT >= 21) {
             getWindow().setStatusBarColor(Color.TRANSPARENT);
             getWindow().setNavigationBarColor(Color.TRANSPARENT);
+        }
+        if (android.os.Build.VERSION.SDK_INT >= 23) {
+            getWindow().getDecorView().setSystemUiVisibility(darkTheme ? 0
+                    : View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
         }
         if (android.os.Build.VERSION.SDK_INT >= 29) {
             getWindow().setNavigationBarContrastEnforced(false);
@@ -102,10 +114,14 @@ public class MainActivity extends Activity {
         sub.setPadding(0, dp(6), 0, 0);
         hero.addView(sub);
         root.addView(hero);
+        addButton(root, darkTheme ? "切换浅色液态玻璃主题" : "切换深色液态玻璃主题", v -> {
+            themePrefs().edit().putBoolean("dark_theme", !isDarkTheme()).apply();
+            recreate();
+        });
         LinearLayout panel = panel();
         TextView h = text("今日任务进度",17,true); panel.addView(h);
-        dayLabel = text(today(),12,false); dayLabel.setTextColor(Color.GRAY); dayLabel.setPadding(0,dp(4),0,0); panel.addView(dayLabel);
-        progress = text("已记录完成 0 / 4 项",15,true); progress.setTextColor(Color.rgb(22,130,105)); progress.setPadding(0,dp(10),0,dp(5)); panel.addView(progress);
+        dayLabel = text(today(),12,false); dayLabel.setTextColor(mutedTextColor()); dayLabel.setPadding(0,dp(4),0,0); panel.addView(dayLabel);
+        progress = text("已记录完成 0 / 4 项",15,true); progress.setTextColor((isDarkTheme() ? Color.rgb(119, 235, 190) : Color.rgb(22,130,105))); progress.setPadding(0,dp(10),0,dp(5)); panel.addView(progress);
         LinearLayout.LayoutParams summaryLp = new LinearLayout.LayoutParams(-1, -2);
         summaryLp.topMargin = dp(14);
         root.addView(panel, summaryLp);
@@ -113,14 +129,14 @@ public class MainActivity extends Activity {
         LinearLayout coinPanel = panel();
         coinPanel.addView(text("金币收益统计",17,true));
         coinSummary = text("今日记录：0 金币\n近 7 天累计：0 金币",14,false);
-        coinSummary.setTextColor(Color.rgb(190,125,20)); coinSummary.setPadding(0,dp(8),0,dp(4));
+        coinSummary.setTextColor((isDarkTheme() ? Color.rgb(255, 211, 125) : Color.rgb(190,125,20))); coinSummary.setPadding(0,dp(8),0,dp(4));
         coinPanel.addView(coinSummary);
         LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(-1,-2); cp.topMargin=dp(12); root.addView(coinPanel,cp);
 
         LinearLayout coinHistoryPanel = panel();
 coinHistoryPanel.addView(text("最近30天金币明细",15,true));
 coinHistory = text("正在加载...",13,false);
-coinHistory.setTextColor(Color.rgb(75,90,96));
+coinHistory.setTextColor(secondaryTextColor());
 coinHistory.setPadding(0,dp(8),0,0);
 coinHistoryPanel.addView(coinHistory);
 LinearLayout.LayoutParams chp = new LinearLayout.LayoutParams(-1,-2);
@@ -129,14 +145,14 @@ root.addView(coinHistoryPanel,chp);
 LinearLayout trendPanel = panel();
         trendPanel.addView(text("近 7 天趋势",16,true));
         coinTrend = text("正在计算趋势…",13,false);
-        coinTrend.setTextColor(Color.rgb(75,90,96));
+        coinTrend.setTextColor(secondaryTextColor());
         coinTrend.setPadding(0,dp(8),0,0);
         trendPanel.addView(coinTrend);
         LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(-1,-2); tp.topMargin=dp(12); root.addView(trendPanel,tp);
 
         LinearLayout taskPanel = panel();
         TextView section = text("任务清单（完成后勾选）",17,true);
-        section.setTextColor(Color.rgb(42, 54, 91));
+        section.setTextColor(primaryTextColor());
         section.setPadding(0, 0, 0, dp(8));
         taskPanel.addView(section);
         taskList = new LinearLayout(this);
@@ -148,14 +164,14 @@ LinearLayout trendPanel = panel();
         for (int i=0;i<TASKS.length;i++){
             String category = i==0 ? "每日任务" : i==1 ? "听歌任务" : i==2 ? "活动任务" : "其他任务";
             TextView categoryTitle = text(category,14,true);
-            categoryTitle.setTextColor(Color.rgb(76, 91, 139));
+            categoryTitle.setTextColor(secondaryTextColor());
             categoryTitle.setPadding(0,dp(i==0?4:12),0,dp(2));
             taskList.addView(categoryTitle);
             final int index=i;
             CheckBox cb = new CheckBox(this);
             cb.setText(TASKS[i]);
             cb.setTextSize(15);
-            cb.setTextColor(Color.DKGRAY);
+            cb.setTextColor(primaryTextColor());
             cb.setPadding(dp(8),dp(8),dp(8),dp(8));
             cb.setOnCheckedChangeListener((button, checked)->{
                 prefs.edit().putBoolean(taskKey(index,today()),checked).apply();
@@ -168,7 +184,7 @@ LinearLayout trendPanel = panel();
         }
         LinearLayout histPanel = panel();
         histPanel.addView(text("最近 7 天记录",15,true));
-        history = text("暂无历史记录",13,false); history.setTextColor(Color.GRAY); history.setPadding(0,dp(7),0,0); histPanel.addView(history);
+        history = text("暂无历史记录",13,false); history.setTextColor(mutedTextColor()); history.setPadding(0,dp(7),0,0); histPanel.addView(history);
         LinearLayout.LayoutParams hp = new LinearLayout.LayoutParams(-1,-2); hp.topMargin=dp(12); root.addView(histPanel,hp);
         addButton(root,"记录今日金币",v -> recordCoins());
         addButton(root,"打开 QQ 音乐",v -> openMusic());
@@ -191,7 +207,7 @@ LinearLayout trendPanel = panel();
         LinearLayout accessPanel = panel();
         accessPanel.addView(text("无障碍识别服务",15,true));
         accessibilityStatus = text("正在检查服务状态…",13,false);
-        accessibilityStatus.setTextColor(Color.GRAY);
+        accessibilityStatus.setTextColor(mutedTextColor());
         accessibilityStatus.setPadding(0,dp(6),0,dp(4));
         accessPanel.addView(accessibilityStatus);
         LinearLayout.LayoutParams accessLp = new LinearLayout.LayoutParams(-1,-2); accessLp.topMargin=dp(12); root.addView(accessPanel,accessLp);
@@ -200,7 +216,7 @@ LinearLayout trendPanel = panel();
         LinearLayout reminderPanel = panel();
         reminderPanel.addView(text("每日任务提醒",15,true));
         reminderStatus = text("提醒未开启",13,false);
-        reminderStatus.setTextColor(Color.GRAY);
+        reminderStatus.setTextColor(mutedTextColor());
         reminderStatus.setPadding(0,dp(6),0,dp(4));
         reminderPanel.addView(reminderStatus);
         LinearLayout.LayoutParams reminderLp = new LinearLayout.LayoutParams(-1,-2); reminderLp.topMargin=dp(12); root.addView(reminderPanel,reminderLp);
@@ -210,13 +226,13 @@ LinearLayout trendPanel = panel();
         addButton(root,"重置今日任务记录",v -> { SharedPreferences.Editor e=prefs.edit(); for(int i=0;i<TASKS.length;i++) e.putBoolean(taskKey(i,today()),false); e.apply(); refresh(); Toast.makeText(this,"今日记录已重置",Toast.LENGTH_SHORT).show(); });
         LinearLayout info = panel();
         TextView ih = text("页面识别状态",15,true); info.addView(ih);
-        recognition = text("尚未识别到QQ音乐任务页面",13,false); recognition.setTextColor(Color.GRAY); recognition.setPadding(0,dp(7),0,0); info.addView(recognition);
+        recognition = text("尚未识别到QQ音乐任务页面",13,false); recognition.setTextColor(mutedTextColor()); recognition.setPadding(0,dp(7),0,0); info.addView(recognition);
         LinearLayout.LayoutParams ip = new LinearLayout.LayoutParams(-1,-2); ip.topMargin=dp(14); root.addView(info,ip);
 
         LinearLayout recognitionPanel = panel();
         recognitionPanel.addView(text("最近识别历史（最多 10 条）",15,true));
         recognitionHistory = text("暂无识别历史",13,false);
-        recognitionHistory.setTextColor(Color.GRAY);
+        recognitionHistory.setTextColor(mutedTextColor());
         recognitionHistory.setPadding(0,dp(7),0,0);
         recognitionPanel.addView(recognitionHistory);
         LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(-1,-2); rp.topMargin=dp(12); root.addView(recognitionPanel,rp);
@@ -270,7 +286,9 @@ LinearLayout trendPanel = panel();
         accessibilityStatus.setText(active
                 ? "已开启：仅识别 QQ 音乐页面公开的无障碍文字，不会自动点击或播放。"
                 : "尚未开启：点击下方按钮，在系统设置中启用识别服务。开启后返回本软件即可刷新状态。");
-        accessibilityStatus.setTextColor(active ? Color.rgb(22,130,105) : Color.GRAY);
+        accessibilityStatus.setTextColor(active
+                ? (isDarkTheme() ? Color.rgb(119, 235, 190) : Color.rgb(22,130,105))
+                : mutedTextColor());
     }
     private int reminderHour() { return prefs.getInt("reminder_hour", 10); }
     private int reminderMinute() { return prefs.getInt("reminder_minute", 0); }
@@ -439,14 +457,17 @@ private void updateTrend() {
         l.setPadding(dp(16), dp(15), dp(16), dp(15));
         GradientDrawable glass = new GradientDrawable(
                 GradientDrawable.Orientation.TL_BR,
-                new int[]{Color.argb(205, 255, 255, 255), Color.argb(178, 225, 238, 255)});
+                isDarkTheme()
+                        ? new int[]{Color.argb(205, 42, 49, 83), Color.argb(178, 24, 35, 67)}
+                        : new int[]{Color.argb(205, 255, 255, 255), Color.argb(178, 225, 238, 255)});
         glass.setCornerRadius(dp(22));
-        glass.setStroke(dp(1), Color.argb(205, 255, 255, 255));
+        glass.setStroke(dp(1), isDarkTheme()
+                ? Color.argb(185, 170, 190, 255) : Color.argb(205, 255, 255, 255));
         l.setBackground(glass);
         if (android.os.Build.VERSION.SDK_INT >= 21) l.setElevation(dp(5));
         return l;
     }
-    private TextView text(String s,int size,boolean bold) { TextView t=new TextView(this); t.setText(s); t.setTextSize(size); t.setTextColor(Color.DKGRAY); if(bold)t.setTypeface(null,Typeface.BOLD); return t; }
+    private TextView text(String s,int size,boolean bold) { TextView t=new TextView(this); t.setText(s); t.setTextSize(size); t.setTextColor(primaryTextColor()); if(bold)t.setTypeface(null,Typeface.BOLD); return t; }
     private void addButton(LinearLayout root, String label, View.OnClickListener listener) {
         Button b = new Button(this);
         b.setText(label);
@@ -456,9 +477,12 @@ private void updateTrend() {
         b.setTextColor(Color.WHITE);
         GradientDrawable glassButton = new GradientDrawable(
                 GradientDrawable.Orientation.LEFT_RIGHT,
-                new int[]{Color.argb(205, 93, 111, 225), Color.argb(190, 31, 157, 183)});
+                isDarkTheme()
+                        ? new int[]{Color.rgb(74, 78, 157), Color.rgb(20, 116, 143)}
+                        : new int[]{Color.argb(205, 93, 111, 225), Color.argb(190, 31, 157, 183)});
         glassButton.setCornerRadius(dp(17));
-        glassButton.setStroke(dp(1), Color.argb(210, 255, 255, 255));
+        glassButton.setStroke(dp(1), isDarkTheme()
+                ? Color.argb(210, 190, 205, 255) : Color.argb(210, 255, 255, 255));
         b.setBackground(glassButton);
         if (android.os.Build.VERSION.SDK_INT >= 21) b.setElevation(dp(3));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, dp(52));
