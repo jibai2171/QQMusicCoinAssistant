@@ -20,13 +20,13 @@ service = (ROOT / "app/src/main/java/com/example/qqmusicassistant/TaskAssistServ
 reminder = (ROOT / "app/src/main/java/com/example/qqmusicassistant/ReminderReceiver.java").read_text(encoding="utf-8")
 workflow = (ROOT / ".github/workflows/build-apk.yml").read_text(encoding="utf-8")
 
-assert re.search(r"versionCode\s+22\b", build)
-assert re.search(r"versionName\s+'2.1.0'", build)
-assert readme.startswith("# QQ音乐金币助手 V2.1.0")
-assert "## V2.1.0 修订" in readme
-assert "QQMusicCoinAssistant-V2.1.0-apk" in readme
+assert re.search(r"versionCode\s+23\b", build)
+assert re.search(r"versionName\s+'2.2.0'", build)
+assert readme.startswith("# QQ音乐金币助手 V2.2.0")
+assert "## V2.2.0 修订" in readme
+assert "QQMusicCoinAssistant-V2.2.0-apk" in readme
 assert "QQMusicCoinAssistant-V2.0.0-apk" not in readme
-assert "V2.1.0" in activity
+assert "V2.2.0" in activity
 assert "TimePickerDialog" in activity and "chooseReminderTime" in activity
 assert 'prefs.getInt("reminder_hour", 10)' in activity
 assert 'prefs.getInt("reminder_minute", 0)' in activity
@@ -36,11 +36,11 @@ assert "JavaVersion.VERSION_17" in build
 assert "Type.displayCutout()" in activity
 assert "assembleDebug" in workflow and "app/build/outputs/apk/debug/app-debug.apk" in workflow
 assert "sha256sum" in workflow
-assert "versionCode: 22" in readme
-assert "versionName: 2.1.0" in readme
+assert "versionCode: 23" in readme
+assert "versionName: 2.2.0" in readme
 assert "versionCode：16" not in readme
 assert "pull_request:" in workflow
-assert "QQMusicCoinAssistant-V2.1.0-apk" in workflow
+assert "QQMusicCoinAssistant-V2.2.0-apk" in workflow
 manifest = ET.parse(ROOT / "app/src/main/AndroidManifest.xml").getroot()
 android_ns = "{http://schemas.android.com/apk/res/android}"
 permissions = {node.attrib.get(android_ns + "name") for node in manifest.findall("uses-permission")}

@@ -42,6 +42,7 @@ public class MainActivity extends Activity {
     private static final String[] COIN_SOURCES = {"每日签到", "听歌任务", "活动任务", "其他/历史未分类"};
     private SharedPreferences prefs;
     private TextView progress, recognition, dayLabel, history, coinSummary, coinHistory, coinTrend, recognitionHistory, reminderStatus, accessibilityStatus;
+    private TextView assistAdvice;
     private CoinChartView coinChart;
     private int chartRange = 7;
     private TextView coinChartTitle;
@@ -114,7 +115,7 @@ public class MainActivity extends Activity {
         title.setTextColor(Color.WHITE);
         hero.addView(title);
         TextView sub = new TextView(this);
-        sub.setText("V2.1.0  ·  自定义每日提醒时间");
+        sub.setText("V2.2.0  ·  自定义每日提醒时间");
         sub.setTextSize(13);
         sub.setTextColor(Color.rgb(232, 240, 255));
         sub.setPadding(0, dp(6), 0, 0);
@@ -267,6 +268,35 @@ LinearLayout trendPanel = panel();
         recognition = text("尚未识别到QQ音乐任务页面",13,false); recognition.setTextColor(mutedTextColor()); recognition.setPadding(0,dp(7),0,0); info.addView(recognition);
         LinearLayout.LayoutParams ip = new LinearLayout.LayoutParams(-1,-2); ip.topMargin=dp(14); root.addView(info,ip);
 
+        LinearLayout assistPanel = panel();
+        assistPanel.addView(text("V2.2.0 任务操作辅助", 16, true));
+        assistAdvice = text("等待识别任务页面…", 13, false);
+        assistAdvice.setTextColor(mutedTextColor());
+        assistAdvice.setPadding(0, dp(8), 0, dp(4));
+        assistPanel.addView(assistAdvice);
+        TextView assistHint = text(
+                "操作流程：先刷新任务识别状态，再打开 QQ 音乐查看任务。"
+                + "由你手动选择并操作任务，完成后返回助手刷新识别结果。",
+                13, false);
+        assistHint.setTextColor(mutedTextColor());
+        assistHint.setPadding(0, dp(7), 0, dp(4));
+        assistPanel.addView(assistHint);
+        LinearLayout.LayoutParams assistLp =
+                new LinearLayout.LayoutParams(-1, -2);
+        assistLp.topMargin = dp(12);
+        root.addView(assistPanel, assistLp);
+
+        addButton(root, "打开 QQ 音乐", v -> {
+            Intent launch = getPackageManager()
+                    .getLaunchIntentForPackage("com.tencent.qqmusic");
+            if (launch != null) {
+                startActivity(launch);
+            } else {
+                Toast.makeText(this, "未找到 QQ 音乐，请先安装应用",
+                        Toast.LENGTH_SHORT).show();
+            }
+        });
+
         LinearLayout recognitionPanel = panel();
         recognitionPanel.addView(text("最近识别历史（最多 10 条）",15,true));
         recognitionHistory = text("暂无识别历史",13,false);
@@ -326,10 +356,46 @@ LinearLayout trendPanel = panel();
             String level = count <= 0 ? "未命中关键词" : count == 1 ? "单类关键词命中" : count == 2 ? "两类关键词命中" : "多类关键词命中";
             String taskStatus = prefs.getString("last_task_status", "尚无任务状态信息");
             recognition.setText("识别分类："+found+"\n识别强度："+level+"\n任务状态："+taskStatus+"\n最近检测："+new SimpleDateFormat("MM-dd HH:mm:ss",Locale.getDefault()).format(new Date(time))+"\n提示：文字识别仅提供线索，不代表任务已完成或金币已到账。");
+            if (assistAdvice != null) assistAdvice.setText(buildTaskAdvice(found, taskStatus));
         }
-        else recognition.setText("尚未识别到任务关键词。请在QQ音乐中打开相关任务页面，保持页面可见后再刷新。");
+        else {
+            recognition.setText("尚未识别到任务关键词。请在QQ音乐中打开相关任务页面，保持页面可见后再刷新。");
+            if (assistAdvice != null) assistAdvice.setText("暂未识别到任务。请打开QQ音乐任务页面，保持页面可见，再返回助手刷新。");
+        }
         updateRecognitionHistory();
     }
+    private String buildTaskAdvice(String found, String status) {
+        StringBuilder advice = new StringBuilder();
+
+        if (found.contains("签到")) {
+            advice.append("• 每日签到：查看今天的签到状态。\n");
+        }
+        if (found.contains("听歌") || found.contains("有效播放")) {
+            advice.append("• 听歌任务：查看任务要求和当前进度。\n");
+        }
+        if (found.contains("活动") || found.contains("浏览")) {
+            advice.append("• 活动任务：查看活动规则和参与条件。\n");
+        }
+        if (found.contains("金币") || found.contains("奖励中心")) {
+            advice.append("• 金币奖励：以QQ音乐页面实际显示为准。\n");
+        }
+
+        if (status.contains("领取提示")) {
+            advice.append("• 当前状态：核对条件后由你手动领取。");
+        } else if (status.contains("待完成") || status.contains("未达成")) {
+            advice.append("• 当前状态：查看任务要求，由你决定是否继续。");
+        } else if (status.contains("已完成")) {
+            advice.append("• 当前状态：核对页面上的实际完成结果。");
+        } else if (status.contains("进行")) {
+            advice.append("• 当前状态：任务可能正在进行，请查看进度。");
+        } else {
+            advice.append("• 当前状态：暂时无法确定，请以QQ音乐页面为准。");
+        }
+
+        advice.append("\n所有操作均由你手动完成，助手只提供文字识别和提示。");
+        return advice.toString();
+    }
+
     private void updateRecognitionHistory() {
         if (recognitionHistory == null) return;
         String raw = prefs.getString("recognition_history", "");
