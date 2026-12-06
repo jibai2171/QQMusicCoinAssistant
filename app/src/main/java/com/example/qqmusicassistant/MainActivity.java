@@ -114,10 +114,7 @@ public class MainActivity extends Activity {
         sub.setPadding(0, dp(6), 0, 0);
         hero.addView(sub);
         root.addView(hero);
-        addButton(root, darkTheme ? "切换浅色液态玻璃主题" : "切换深色液态玻璃主题", v -> {
-            themePrefs().edit().putBoolean("dark_theme", !isDarkTheme()).apply();
-            recreate();
-        });
+        addButton(root, "⚙ 应用设置", v -> showSettings());
         LinearLayout panel = panel();
         TextView h = text("今日任务进度",17,true); panel.addView(h);
         dayLabel = text(today(),12,false); dayLabel.setTextColor(mutedTextColor()); dayLabel.setPadding(0,dp(4),0,0); panel.addView(dayLabel);
@@ -240,6 +237,44 @@ LinearLayout trendPanel = panel();
         note.setTextColor(Color.rgb(232, 239, 255)); note.setLineSpacing(dp(3),1f); note.setPadding(dp(2),dp(16),dp(2),0); root.addView(note);
         ScrollView scroll = new ScrollView(this); scroll.setFillViewport(true); scroll.addView(root); setContentView(scroll); refresh();
     }
+    private void showSettings() {
+        String[] options = {
+                isDarkTheme() ? "切换到浅色主题" : "切换到深色主题",
+                "设置每日提醒时间",
+                prefs.getBoolean("daily_reminder_enabled", false) ? "关闭每日提醒" : "开启每日提醒",
+                "打开无障碍设置",
+                "关于应用"
+        };
+        new AlertDialog.Builder(this)
+                .setTitle("应用设置")
+                .setItems(options, (dialog, which) -> {
+                    switch (which) {
+                        case 0:
+                            themePrefs().edit().putBoolean("dark_theme", !isDarkTheme()).apply();
+                            recreate();
+                            break;
+                        case 1:
+                            chooseReminderTime();
+                            break;
+                        case 2:
+                            toggleReminder();
+                            break;
+                        case 3:
+                            startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));
+                            break;
+                        case 4:
+                            new AlertDialog.Builder(this)
+                                    .setTitle("关于 QQ音乐金币助手")
+                                    .setMessage("用于手动记录金币和任务进度，提供数据备份、恢复、每日提醒及只读文字识别功能。")
+                                    .setPositiveButton("确定", null)
+                                    .show();
+                            break;
+                    }
+                })
+                .setNegativeButton("关闭", null)
+                .show();
+    }
+
     private void refresh() {
         ensureToday();
         for(int i=0;i<TASKS.length;i++) checks[i].setChecked(prefs.getBoolean(taskKey(i, today()),false));
