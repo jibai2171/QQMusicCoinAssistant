@@ -259,7 +259,7 @@ LinearLayout trendPanel = panel();
         LinearLayout.LayoutParams reminderLp = new LinearLayout.LayoutParams(-1,-2); reminderLp.topMargin=dp(12); root.addView(reminderPanel,reminderLp);
         addButton(root,"设置每日提醒时间",v -> chooseReminderTime());
         addButton(root,"开启 / 关闭每日提醒",v -> toggleReminder());
-        addButton(root,"清除最近识别记录",v -> { prefs.edit().remove("last_match").remove("last_match_time").remove("last_match_count").remove("recognition_history").putBoolean("recognition_seen",false).apply(); refresh(); Toast.makeText(this,"识别记录已清除",Toast.LENGTH_SHORT).show(); });
+        addButton(root,"清除最近识别记录",v -> { prefs.edit().remove("last_match").remove("last_match_time").remove("last_match_count").remove("last_task_status").remove("last_task_time").remove("recognition_history").putBoolean("recognition_seen",false).apply(); refresh(); Toast.makeText(this,"识别记录已清除",Toast.LENGTH_SHORT).show(); });
         addButton(root,"重置今日任务记录",v -> { SharedPreferences.Editor e=prefs.edit(); for(int i=0;i<TASKS.length;i++) e.putBoolean(taskKey(i,today()),false); e.apply(); refresh(); Toast.makeText(this,"今日记录已重置",Toast.LENGTH_SHORT).show(); });
         LinearLayout info = panel();
         TextView ih = text("页面识别状态",15,true); info.addView(ih);
@@ -323,7 +323,8 @@ LinearLayout trendPanel = panel();
         if(time>0) {
             int count = prefs.getInt("last_match_count", 0);
             String level = count >= 3 ? "多类关键词命中" : count == 2 ? "两类关键词命中" : "单类关键词命中";
-            recognition.setText("识别分类："+found+"\n识别强度："+level+"\n最近检测："+new SimpleDateFormat("MM-dd HH:mm:ss",Locale.getDefault()).format(new Date(time))+"\n提示：关键词命中不等于任务已完成，请以QQ音乐页面状态为准。");
+            String taskStatus = prefs.getString("last_task_status", "尚无任务状态信息");
+            recognition.setText("识别分类："+found+"\n识别强度："+level+"\n任务状态："+taskStatus+"\n最近检测："+new SimpleDateFormat("MM-dd HH:mm:ss",Locale.getDefault()).format(new Date(time))+"\n提示：文字识别仅提供线索，不代表任务已完成或金币已到账。");
         }
         else recognition.setText("尚未识别到任务关键词。请在QQ音乐中打开相关任务页面，保持页面可见后再刷新。");
         updateRecognitionHistory();

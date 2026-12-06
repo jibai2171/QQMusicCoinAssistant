@@ -45,23 +45,23 @@ public class TaskAssistService extends AccessibilityService {
         addIfContains(hits, all, "签到", "签到任务");
         addIfContains(hits, all, "听歌", "听歌任务");
         addIfContains(hits, all, "活动", "活动任务");
-        if (hits.isEmpty()) return;
-
         StringBuilder result = new StringBuilder();
         for (String hit : hits) {
             if (result.length() > 0) result.append("、");
             result.append(hit);
         }
+        String categories = hits.isEmpty() ? "未识别到金币任务关键词" : result.toString();
+        String taskStatus = detectTaskStatus(all);
         android.content.SharedPreferences prefs = getSharedPreferences(PREF, MODE_PRIVATE);
-        String categories = result.toString();
         String previous = prefs.getString("last_match", "");
         android.content.SharedPreferences.Editor editor = prefs.edit()
                 .putString("last_match", categories)
+                .putString("last_task_status", taskStatus)
                 .putLong("last_match_time", now)
+                .putLong("last_task_time", now)
                 .putInt("last_match_count", hits.size())
                 .putBoolean("recognition_seen", true);
-        // Add a history item only when the recognized category set changes.
-        if (!categories.equals(previous)) {
+        if (!hits.isEmpty() && !categories.equals(previous)) {
             String oldHistory = prefs.getString("recognition_history", "");
             String item = now + "|" + categories;
             String[] oldItems = oldHistory.isEmpty() ? new String[0] : oldHistory.split("\\n");
@@ -69,11 +69,37 @@ public class TaskAssistService extends AccessibilityService {
             int kept = 1;
             for (String old : oldItems) {
                 if (kept >= 10) break;
-                if (!old.isEmpty()) { history.append("\n").append(old); kept++; }
+                if (!old.isEmpty()) { history.append("\\n").append(old); kept++; }
             }
             editor.putString("recognition_history", history.toString());
         }
         editor.apply();
+    }
+
+    private String detectTaskStatus(String text) {
+        boolean claim = text.contains("立即领取") || text.contains("领取奖励")
+                || text.contains("领取金币") || text.contains("去领取");
+        boolean todo = text.contains("去完成") || text.contains("立即参与")
+                || text.contains("待完成") || text.contains("未完成")
+                || text.contains("开始任务");
+        boolean done = text.contains("已完成") || text.contains("已领取")
+                || text.contains("已签到") || text.contains("任务完成");
+
+        StringBuilder hints = new StringBuilder();
+        if (text.contains("签到")) hints.append("签到任务、");
+        if (text.contains("听歌")) hints.append("听歌任务、");
+        if (text.contains("浏览")) hints.append("浏览任务、");
+        if (text.contains("金币")) hints.append("金币奖励、");
+        if (hints.length() > 0) hints.setLength(hints.length() - 1);
+
+        String status;
+        if (claim) status = "出现领取提示，请核对条件后自行领取";
+        else if (todo) status = "发现待完成提示，请查看任务要求";
+        else if (done) status = "出现已完成提示，请核对实际状态";
+        else status = "暂未发现明确的任务状态";
+
+        if (hints.length() > 0) return status + "；识别类别：" + hints;
+        return status;
     }
 
     private void addIfContains(Set<String> hits, String text, String keyword, String label) {
