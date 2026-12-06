@@ -446,24 +446,99 @@ private void updateTrend() {
                         .show();
                 return;
             }
-            StringBuilder message = new StringBuilder();
+
+            final String[] labels = new String[items.length()];
             SimpleDateFormat fmt = new SimpleDateFormat(
                     "yyyy-MM-dd HH:mm:ss", Locale.getDefault());
             for (int i = 0; i < items.length(); i++) {
                 JSONObject item = items.getJSONObject(i);
-                if (i > 0) message.append("\\n\\n");
-                message.append(i + 1).append(". ")
-                        .append(fmt.format(new Date(item.getLong("time"))))
-                        .append("\\n文件：").append(item.optString("name", "未知文件名"))
-                        .append("\\n数据条目：").append(item.optInt("count", 0));
+                labels[i] = fmt.format(new Date(item.getLong("time")))
+                        + "\n" + item.optString("name", "未知文件名")
+                        + "（" + item.optInt("count", 0) + " 条）";
             }
+
             new AlertDialog.Builder(this)
                     .setTitle("备份历史（最近最多 20 次）")
-                    .setMessage(message.toString())
-                    .setPositiveButton("确定", null)
+                    .setItems(labels, (dialog, which) -> showBackupHistoryDetail(which))
+                    .setNegativeButton("关闭", null)
                     .show();
         } catch (Exception ex) {
             Toast.makeText(this, "读取备份历史失败：" + ex.getMessage(),
+                    Toast.LENGTH_LONG).show();
+        }
+    }
+
+    private void showBackupHistoryDetail(int position) {
+        try {
+            JSONArray items = new JSONArray(
+                    backupHistoryPrefs().getString("items", "[]"));
+            if (position < 0 || position >= items.length()) {
+                Toast.makeText(this, "这条备份记录已不存在", Toast.LENGTH_SHORT).show();
+                return;
+            }
+
+            JSONObject item = items.getJSONObject(position);
+            SimpleDateFormat fmt = new SimpleDateFormat(
+                    "yyyy-MM-dd HH:mm:ss", Locale.getDefault());
+            String detail = "备份时间："
+                    + fmt.format(new Date(item.getLong("time")))
+                    + "\n文件名：" + item.optString("name", "未知文件名")
+                    + "\n数据条目：" + item.optInt("count", 0)
+                    + "\n\n注意：删除这里只会移除历史记录，不会删除实际备份文件。";
+
+            new AlertDialog.Builder(this)
+                    .setTitle("备份详情")
+                    .setMessage(detail)
+                    .setNegativeButton("关闭", null)
+                    .setPositiveButton("删除此记录", (dialog, which) ->
+                            confirmDeleteBackupHistory(position))
+                    .show();
+        } catch (Exception ex) {
+            Toast.makeText(this, "读取备份详情失败：" + ex.getMessage(),
+                    Toast.LENGTH_LONG).show();
+        }
+    }
+
+    private void confirmDeleteBackupHistory(int position) {
+        new AlertDialog.Builder(this)
+                .setTitle("确认删除")
+                .setMessage("确定删除这条备份历史记录吗？实际备份文件不会被删除。")
+                .setNegativeButton("取消", null)
+                .setPositiveButton("删除", (dialog, which) ->
+                        deleteBackupHistory(position))
+                .show();
+    }
+
+    private void deleteBackupHistory(int position) {
+        try {
+            SharedPreferences historyPrefs = backupHistoryPrefs();
+            JSONArray old = new JSONArray(historyPrefs.getString("items", "[]"));
+            if (position < 0 || position >= old.length()) {
+                Toast.makeText(this, "这条备份记录已不存在", Toast.LENGTH_SHORT).show();
+                showBackupHistory();
+                return;
+            }
+
+            JSONArray updated = new JSONArray();
+            for (int i = 0; i < old.length(); i++) {
+                if (i != position) updated.put(old.getJSONObject(i));
+            }
+
+            if (historyPrefs.edit().putString("items", updated.toString()).commit()) {
+                Toast.makeText(this, "备份历史记录已删除", Toast.LENGTH_SHORT).show();
+                if (updated.length() > 0) showBackupHistory();
+                else {
+                    new AlertDialog.Builder(this)
+                            .setTitle("备份历史")
+                            .setMessage("记录已全部删除")
+                            .setPositiveButton("确定", null)
+                            .show();
+                }
+            } else {
+                Toast.makeText(this, "删除失败，请稍后重试", Toast.LENGTH_LONG).show();
+            }
+        } catch (Exception ex) {
+            Toast.makeText(this, "删除备份历史失败：" + ex.getMessage(),
                     Toast.LENGTH_LONG).show();
         }
     }
