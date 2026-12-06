@@ -44,6 +44,7 @@ public class MainActivity extends Activity {
     private CoinChartView coinChart;
     private int chartRange = 7;
     private TextView coinChartTitle;
+    private TextView coinChartSummary;
     private TextView[] chartRangeButtons = new TextView[3];
     private CheckBox[] checks = new CheckBox[TASKS.length];
     private LinearLayout taskList;
@@ -179,6 +180,11 @@ LinearLayout trendPanel = panel();
         LinearLayout.LayoutParams chartLp = new LinearLayout.LayoutParams(-1, dp(190));
         chartLp.topMargin = dp(12);
         trendPanel.addView(coinChart, chartLp);
+        coinChartSummary = text("",13,true);
+        coinChartSummary.setTextColor(secondaryTextColor());
+        coinChartSummary.setPadding(0,dp(10),0,dp(2));
+        trendPanel.addView(coinChartSummary);
+        updateChartSummary();
         LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(-1,-2); tp.topMargin=dp(12); root.addView(trendPanel,tp);
 
         LinearLayout taskPanel = panel();
@@ -501,6 +507,7 @@ private void updateTrend() {
         out.append("\n提示：统计仅依据你手动录入和勾选的数据。");
         coinTrend.setText(out.toString());
         if (coinChart != null) coinChart.refreshData();
+        updateChartSummary();
     }
     private int completedOn(String date) { int n=0; for(int i=0;i<TASKS.length;i++) if(prefs.getBoolean(taskKey(i,date),false)) n++; return n; }
     private void updateProgress() { int n=completedOn(today()); progress.setText("已记录完成 "+n+" / "+TASKS.length+" 项"); }
@@ -889,6 +896,36 @@ private GradientDrawable bg(int color,int radius) { GradientDrawable d=new Gradi
         }
         updateChartRangeButtons();
         if (coinChart != null) coinChart.refreshData();
+        updateChartSummary();
+    }
+
+    private void updateChartSummary() {
+        if (coinChartSummary == null) return;
+        java.util.Calendar c = java.util.Calendar.getInstance();
+        int count = chartRange == 0
+            ? c.get(java.util.Calendar.DAY_OF_MONTH) : chartRange;
+        if (chartRange == 0) {
+            c.set(java.util.Calendar.DAY_OF_MONTH, 1);
+        } else {
+            c.add(java.util.Calendar.DAY_OF_YEAR, -(count - 1));
+        }
+        int total = 0;
+        int max = 0;
+        for (int i = 0; i < count; i++) {
+            int amount = coinsOn(
+                new java.text.SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
+                    .format(c.getTime()));
+            total += amount;
+            max = Math.max(max, amount);
+            c.add(java.util.Calendar.DAY_OF_YEAR, 1);
+        }
+        String rangeName = chartRange == 7 ? "近7天"
+            : chartRange == 30 ? "近30天" : "本月";
+        String average = String.format(Locale.getDefault(), "%.1f",
+            total / (double) count);
+        coinChartSummary.setText(rangeName + "统计：总计 " + total
+            + " 金币  |  日均 " + average + " 金币  |  单日最高 "
+            + max + " 金币");
     }
 
     private void updateChartRangeButtons() {
