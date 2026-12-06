@@ -42,6 +42,9 @@ public class MainActivity extends Activity {
     private SharedPreferences prefs;
     private TextView progress, recognition, dayLabel, history, coinSummary, coinHistory, coinTrend, recognitionHistory, reminderStatus, accessibilityStatus;
     private CoinChartView coinChart;
+    private int chartRange = 7;
+    private TextView coinChartTitle;
+    private TextView[] chartRangeButtons = new TextView[3];
     private CheckBox[] checks = new CheckBox[TASKS.length];
     private LinearLayout taskList;
     private String today() { return new SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(new Date()); }
@@ -141,11 +144,37 @@ LinearLayout.LayoutParams chp = new LinearLayout.LayoutParams(-1,-2);
 chp.topMargin=dp(12);
 root.addView(coinHistoryPanel,chp);
 LinearLayout trendPanel = panel();
-        trendPanel.addView(text("近 7 天趋势",16,true));
+        coinChartTitle = text("近7天金币趋势",16,true);
+        trendPanel.addView(coinChartTitle);
         coinTrend = text("正在计算趋势…",13,false);
         coinTrend.setTextColor(secondaryTextColor());
         coinTrend.setPadding(0,dp(8),0,0);
         trendPanel.addView(coinTrend);
+
+        LinearLayout rangeRow = new LinearLayout(this);
+        rangeRow.setOrientation(LinearLayout.HORIZONTAL);
+        rangeRow.setPadding(0,dp(12),0,0);
+        String[] rangeNames = {"近7天", "近30天", "本月"};
+        final int[] rangeValues = {7, 30, 0};
+        for (int i = 0; i < rangeNames.length; i++) {
+            final int selectedRange = rangeValues[i];
+            TextView chip = text(rangeNames[i],12,true);
+            chip.setGravity(android.view.Gravity.CENTER);
+            chip.setPadding(dp(8),dp(9),dp(8),dp(9));
+            chartRangeButtons[i] = chip;
+            LinearLayout.LayoutParams chipLp =
+                new LinearLayout.LayoutParams(0,-2,1f);
+            if (i < rangeNames.length - 1) chipLp.rightMargin = dp(8);
+            rangeRow.addView(chip,chipLp);
+            chip.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    setChartRange(selectedRange);
+                }
+            });
+        }
+        trendPanel.addView(rangeRow);
+        updateChartRangeButtons();
+
         coinChart = new CoinChartView();
         LinearLayout.LayoutParams chartLp = new LinearLayout.LayoutParams(-1, dp(190));
         chartLp.topMargin = dp(12);
@@ -851,10 +880,37 @@ private String sha256(String value) throws Exception {
 private GradientDrawable bg(int color,int radius) { GradientDrawable d=new GradientDrawable(); d.setColor(color); d.setCornerRadius(dp(radius)); return d; }
     private int dp(int x) { return (int)(x*getResources().getDisplayMetrics().density+0.5f); }
 
+    private void setChartRange(int range) {
+        if (range != 7 && range != 30 && range != 0) return;
+        chartRange = range;
+        if (coinChartTitle != null) {
+            coinChartTitle.setText(range == 7 ? "近7天金币趋势"
+                : range == 30 ? "近30天金币趋势" : "本月金币趋势");
+        }
+        updateChartRangeButtons();
+        if (coinChart != null) coinChart.refreshData();
+    }
+
+    private void updateChartRangeButtons() {
+        if (chartRangeButtons == null) return;
+        int[] ranges = {7, 30, 0};
+        for (int i = 0; i < chartRangeButtons.length; i++) {
+            TextView chip = chartRangeButtons[i];
+            if (chip == null) continue;
+            boolean selected = chartRange == ranges[i];
+            chip.setBackground(bg(selected
+                ? (isDarkTheme() ? Color.rgb(75,100,185) : Color.rgb(91,108,220))
+                : (isDarkTheme() ? Color.rgb(48,55,78) : Color.rgb(232,237,247)), 12));
+            chip.setTextColor(selected ? Color.WHITE : secondaryTextColor());
+        }
+    }
+
     private class CoinChartView extends View {
-        private final android.graphics.Paint paint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
-        private final int[] values = new int[7];
-        private final String[] labels = new String[7];
+        private final android.graphics.Paint paint =
+            new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        private final int[] values = new int[31];
+        private final String[] labels = new String[31];
+        private int count = 7;
 
         CoinChartView() {
             super(MainActivity.this);
@@ -862,14 +918,38 @@ private GradientDrawable bg(int color,int radius) { GradientDrawable d=new Gradi
         }
 
         void refreshData() {
-            java.text.SimpleDateFormat keyFormat = new java.text.SimpleDateFormat("yyyy-MM-dd", Locale.getDefault());
-            java.text.SimpleDateFormat labelFormat = new java.text.SimpleDateFormat("MM-dd", Locale.getDefault());
+            java.text.SimpleDateFormat keyFormat =
+                new java.text.SimpleDateFormat("yyyy-MM-dd", Locale.getDefault());
+            java.text.SimpleDateFormat labelFormat =
+                new java.text.SimpleDateFormat("MM-dd", Locale.getDefault());
             java.util.Calendar calendar = java.util.Calendar.getInstance();
-            for (int i = 6; i >= 0; i--) {
+
+            count = chartRange == 0
+                ? calendar.get(java.util.Calendar.DAY_OF_MONTH) : chartRange;
+
+            if (chartRange == 0) {
+                calendar.set(java.util.Calendar.DAY_OF_MONTH, 1);
+            } else {
+                calendar.add(java.util.Calendar.DAY_OF_YEAR, -(count - 1));
+            }
+
+            for (int i = 0; i < values.length; i++) {
+                values[i] = 0;
+                labels[i] = "";
+            }
+
+            for (int i = 0; i < count; i++) {
                 String date = keyFormat.format(calendar.getTime());
                 values[i] = coinsOn(date);
-                labels[i] = i == 6 ? "今天" : labelFormat.format(calendar.getTime());
-                calendar.add(java.util.Calendar.DAY_OF_YEAR, -1);
+                if (i == count - 1) {
+                    labels[i] = "今天";
+                } else if (count <= 7) {
+                    labels[i] = labelFormat.format(calendar.getTime());
+                } else {
+                    labels[i] = String.valueOf(
+                        calendar.get(java.util.Calendar.DAY_OF_MONTH));
+                }
+                calendar.add(java.util.Calendar.DAY_OF_YEAR, 1);
             }
             invalidate();
         }
@@ -881,51 +961,62 @@ private GradientDrawable bg(int color,int radius) { GradientDrawable d=new Gradi
             float top = dp(22);
             float bottom = getHeight() - dp(30);
             float chartHeight = bottom - top;
-            if (chartHeight <= 0 || right <= left) return;
+            if (chartHeight <= 0 || right <= left || count <= 0) return;
 
             int max = 0;
-            for (int value : values) max = Math.max(max, value);
-            int scaleMax = max == 0 ? 10 : (int) Math.ceil(max / 10.0) * 10;
+            for (int i = 0; i < count; i++) {
+                max = Math.max(max, values[i]);
+            }
+            int scaleMax = max == 0 ? 10 : (int)Math.ceil(max / 10.0) * 10;
             if (scaleMax == 0) scaleMax = 10;
 
             paint.setStrokeWidth(dp(1));
-            paint.setColor(isDarkTheme() ? Color.rgb(76, 88, 125) : Color.rgb(205, 215, 230));
+            paint.setColor(isDarkTheme()
+                ? Color.rgb(76,88,125) : Color.rgb(205,215,230));
             paint.setStyle(android.graphics.Paint.Style.STROKE);
             paint.setTextSize(dp(10));
             paint.setTextAlign(android.graphics.Paint.Align.RIGHT);
 
             for (int i = 0; i <= 4; i++) {
                 float y = bottom - chartHeight * i / 4f;
-                canvas.drawLine(left, y, right, y, paint);
+                canvas.drawLine(left,y,right,y,paint);
                 paint.setStyle(android.graphics.Paint.Style.FILL);
                 paint.setColor(mutedTextColor());
-                canvas.drawText(String.valueOf(scaleMax * i / 4), left - dp(6), y + dp(4), paint);
+                canvas.drawText(String.valueOf(scaleMax * i / 4),
+                    left - dp(6),y + dp(4),paint);
                 paint.setStyle(android.graphics.Paint.Style.STROKE);
-                paint.setColor(isDarkTheme() ? Color.rgb(76, 88, 125) : Color.rgb(205, 215, 230));
+                paint.setColor(isDarkTheme()
+                    ? Color.rgb(76,88,125) : Color.rgb(205,215,230));
             }
 
-            float slot = (right - left) / 7f;
-            float barWidth = slot * 0.48f;
-            for (int i = 0; i < 7; i++) {
+            float slot = (right - left) / count;
+            float barWidth = Math.max(dp(2), Math.min(dp(18), slot * 0.58f));
+
+            for (int i = 0; i < count; i++) {
                 float center = left + slot * (i + 0.5f);
-                float barHeight = chartHeight * values[i] / (float) scaleMax;
+                float barHeight = chartHeight * values[i] / (float)scaleMax;
                 float barTop = bottom - barHeight;
 
                 paint.setStyle(android.graphics.Paint.Style.FILL);
-                paint.setColor(isDarkTheme() ? Color.rgb(116, 151, 255) : Color.rgb(93, 111, 230));
+                paint.setColor(isDarkTheme()
+                    ? Color.rgb(116,151,255) : Color.rgb(93,111,230));
                 if (values[i] > 0) {
-                    canvas.drawRoundRect(center - barWidth / 2, barTop,
-                            center + barWidth / 2, bottom, dp(5), dp(5), paint);
+                    canvas.drawRoundRect(center - barWidth / 2,barTop,
+                        center + barWidth / 2,bottom,dp(5),dp(5),paint);
                 }
 
                 paint.setColor(secondaryTextColor());
                 paint.setTextAlign(android.graphics.Paint.Align.CENTER);
                 paint.setTextSize(dp(10));
-                if (values[i] > 0) {
-                    canvas.drawText(String.valueOf(values[i]), center,
-                            Math.max(top - dp(3), barTop - dp(5)), paint);
+                if (values[i] > 0 && (count <= 7 || i % 5 == 0
+                        || i == count - 1)) {
+                    canvas.drawText(String.valueOf(values[i]),center,
+                        Math.max(top - dp(3),barTop - dp(5)),paint);
                 }
-                canvas.drawText(labels[i], center, getHeight() - dp(8), paint);
+
+                if (count <= 7 || i % 5 == 0 || i == count - 1) {
+                    canvas.drawText(labels[i],center,getHeight() - dp(8),paint);
+                }
             }
         }
     }
