@@ -69,7 +69,7 @@ public class TaskAssistService extends AccessibilityService {
             int kept = 1;
             for (String old : oldItems) {
                 if (kept >= 10) break;
-                if (!old.isEmpty()) { history.append("\\n").append(old); kept++; }
+                if (!old.isEmpty()) { history.append("\n").append(old); kept++; }
             }
             editor.putString("recognition_history", history.toString());
         }
