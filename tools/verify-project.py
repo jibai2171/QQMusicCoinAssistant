@@ -22,7 +22,10 @@ workflow = (ROOT / ".github/workflows/build-apk.yml").read_text(encoding="utf-8"
 
 assert re.search(r"versionCode\s+21\b", build)
 assert re.search(r"versionName\s+'2.0.1'", build)
-assert "V1.9.8" in readme and "1.9.7" in readme
+assert readme.startswith("# QQ音乐金币助手 V2.0.1")
+assert "## V2.0.1 修订" in readme
+assert "QQMusicCoinAssistant-V2.0.1-apk" in readme
+assert "QQMusicCoinAssistant-V2.0.0-apk" not in readme
 assert "V2.0.1" in activity
 assert "TimePickerDialog" in activity and "chooseReminderTime" in activity
 assert 'prefs.getInt("reminder_hour", 10)' in activity
