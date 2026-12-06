@@ -38,7 +38,7 @@ public class MainActivity extends Activity {
     private static final String PREF = "coin_assistant";
     private static final String[] TASKS = {"每日签到", "听歌任务", "浏览活动", "其他金币任务"};
     private SharedPreferences prefs;
-    private TextView progress, recognition, dayLabel, history, coinSummary, coinTrend, recognitionHistory, reminderStatus, accessibilityStatus;
+    private TextView progress, recognition, dayLabel, history, coinSummary, coinHistory, coinTrend, recognitionHistory, reminderStatus, accessibilityStatus;
     private CheckBox[] checks = new CheckBox[TASKS.length];
     private LinearLayout taskList;
     private String today() { return new SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(new Date()); }
@@ -89,7 +89,16 @@ public class MainActivity extends Activity {
         coinPanel.addView(coinSummary);
         LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(-1,-2); cp.topMargin=dp(12); root.addView(coinPanel,cp);
 
-        LinearLayout trendPanel = panel();
+        LinearLayout coinHistoryPanel = panel();
+coinHistoryPanel.addView(text("最近30天金币明细",15,true));
+coinHistory = text("正在加载...",13,false);
+coinHistory.setTextColor(Color.rgb(75,90,96));
+coinHistory.setPadding(0,dp(8),0,0);
+coinHistoryPanel.addView(coinHistory);
+LinearLayout.LayoutParams chp = new LinearLayout.LayoutParams(-1,-2);
+chp.topMargin=dp(12);
+root.addView(coinHistoryPanel,chp);
+LinearLayout trendPanel = panel();
         trendPanel.addView(text("近 7 天趋势",16,true));
         coinTrend = text("正在计算趋势…",13,false);
         coinTrend.setTextColor(Color.rgb(75,90,96));
@@ -99,10 +108,26 @@ public class MainActivity extends Activity {
 
         TextView section = text("任务清单（完成后勾选）",17,true); section.setTextColor(Color.rgb(35,48,55)); section.setPadding(0,dp(18),0,dp(8)); root.addView(section);
         taskList = new LinearLayout(this); taskList.setOrientation(LinearLayout.VERTICAL); root.addView(taskList);
-        for (int i=0;i<TASKS.length;i++) {
-            final int index=i; CheckBox cb = new CheckBox(this); cb.setText(TASKS[i]); cb.setTextSize(15); cb.setTextColor(Color.DKGRAY); cb.setPadding(dp(8),dp(8),dp(8),dp(8));
-            cb.setOnCheckedChangeListener((button, checked) -> { prefs.edit().putBoolean(taskKey(index, today()),checked).apply(); updateProgress(); updateHistory(); updateTrend(); });
-            checks[i]=cb; taskList.addView(cb);
+        for (int i=0;i<TASKS.length;i++){
+            String category = i==0 ? "每日任务" : i==1 ? "听歌任务" : i==2 ? "活动任务" : "其他任务";
+            TextView categoryTitle = text(category,14,true);
+            categoryTitle.setTextColor(Color.rgb(55,75,85));
+            categoryTitle.setPadding(0,dp(i==0?4:12),0,dp(2));
+            taskList.addView(categoryTitle);
+            final int index=i;
+            CheckBox cb = new CheckBox(this);
+            cb.setText(TASKS[i]);
+            cb.setTextSize(15);
+            cb.setTextColor(Color.DKGRAY);
+            cb.setPadding(dp(8),dp(8),dp(8),dp(8));
+            cb.setOnCheckedChangeListener((button, checked)->{
+                prefs.edit().putBoolean(taskKey(index,today()),checked).apply();
+                updateProgress();
+                updateHistory();
+                updateTrend();
+            });
+            checks[i]=cb;
+            taskList.addView(cb);
         }
         LinearLayout histPanel = panel();
         histPanel.addView(text("最近 7 天记录",15,true));
@@ -284,13 +309,41 @@ public class MainActivity extends Activity {
     }
     private int coinsOn(String date) { return prefs.getInt(coinKey(date), 0); }
     private void updateCoins() {
-        if (coinSummary == null) return;
-        java.text.SimpleDateFormat fmt = new SimpleDateFormat("yyyy-MM-dd", Locale.getDefault());
-        java.util.Calendar c = java.util.Calendar.getInstance(); int total = 0;
-        for (int d=0; d<7; d++) { total += coinsOn(fmt.format(c.getTime())); c.add(java.util.Calendar.DAY_OF_YEAR, -1); }
-        coinSummary.setText("今日记录：" + coinsOn(today()) + " 金币\n近 7 天累计：" + total + " 金币");
+    if (coinSummary == null) return;
+    java.text.SimpleDateFormat fmt = new java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.getDefault());
+    java.util.Calendar c = java.util.Calendar.getInstance();
+    int total7 = 0, total30 = 0, month = 0;
+    int year = c.get(java.util.Calendar.YEAR);
+    int monthIndex = c.get(java.util.Calendar.MONTH);
+    for (int d = 0; d < 30; d++) {
+        int amount = coinsOn(fmt.format(c.getTime()));
+        total30 += amount;
+        if (d < 7) total7 += amount;
+        if (c.get(java.util.Calendar.YEAR) == year && c.get(java.util.Calendar.MONTH) == monthIndex) month += amount;
+        c.add(java.util.Calendar.DAY_OF_YEAR, -1);
     }
-    private void updateTrend() {
+    String avg = String.format(java.util.Locale.getDefault(), "%.1f", total30 / 30.0);
+    coinSummary.setText("今日记录：" + coinsOn(today()) + "金币\n近7天累计：" + total7 + "金币\n近30天累计：" + total30 + "金币\n本月累计：" + month + "金币\n近30天日均：" + avg + "金币");
+
+    updateCoinHistory();
+}
+private void updateCoinHistory() {
+    if (coinHistory == null) return;
+    java.text.SimpleDateFormat keyFmt = new java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.getDefault());
+    java.text.SimpleDateFormat labelFmt = new java.text.SimpleDateFormat("MM-dd", java.util.Locale.getDefault());
+    java.util.Calendar c = java.util.Calendar.getInstance();
+    StringBuilder out = new StringBuilder();
+    for (int d=0; d<30; d++) {
+        String date = keyFmt.format(c.getTime());
+        if (d==0) out.append("今天");
+        else out.append(labelFmt.format(c.getTime()));
+        out.append("：").append(coinsOn(date)).append("金币");
+        if (d<29) out.append("\n");
+        c.add(java.util.Calendar.DAY_OF_YEAR,-1);
+    }
+    coinHistory.setText(out.toString());
+}
+private void updateTrend() {
         if (coinTrend == null) return;
         java.text.SimpleDateFormat keyFmt = new SimpleDateFormat("yyyy-MM-dd", Locale.getDefault());
         java.text.SimpleDateFormat labelFmt = new SimpleDateFormat("MM-dd", Locale.getDefault());
