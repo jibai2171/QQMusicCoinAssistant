@@ -39,6 +39,7 @@ import java.util.Locale;
 public class MainActivity extends Activity {
     private static final String PREF = "coin_assistant";
     private static final String[] TASKS = {"每日签到", "听歌任务", "浏览活动", "其他金币任务"};
+    private static final String[] COIN_SOURCES = {"每日签到", "听歌任务", "活动任务", "其他/历史未分类"};
     private SharedPreferences prefs;
     private TextView progress, recognition, dayLabel, history, coinSummary, coinHistory, coinTrend, recognitionHistory, reminderStatus, accessibilityStatus;
     private CoinChartView coinChart;
@@ -113,7 +114,7 @@ public class MainActivity extends Activity {
         title.setTextColor(Color.WHITE);
         hero.addView(title);
         TextView sub = new TextView(this);
-        sub.setText("V2.0.1  ·  自定义每日提醒时间");
+        sub.setText("V2.1.0  ·  自定义每日提醒时间");
         sub.setTextSize(13);
         sub.setTextColor(Color.rgb(232, 240, 255));
         sub.setPadding(0, dp(6), 0, 0);
@@ -417,45 +418,113 @@ LinearLayout trendPanel = panel();
         }
     }
     private void recordCoins() {
+        new AlertDialog.Builder(this)
+                .setTitle("选择金币来源")
+                .setItems(COIN_SOURCES, (dialog, which) -> recordCoinsForSource(which))
+                .setNegativeButton("取消", null)
+                .show();
+    }
+
+    private void recordCoinsForSource(int source) {
+        String date = today();
+        ensureSourceMigration(date);
+
         EditText input = new EditText(this);
         input.setInputType(InputType.TYPE_CLASS_NUMBER);
         input.setSingleLine(true);
-        input.setHint("输入今天获得的金币数量");
-        int current = prefs.getInt(coinKey(today()), 0);
+        input.setHint("输入该来源今天获得的金币");
+        int current = prefs.getInt(sourceKey(date, source), 0);
         if (current > 0) input.setText(String.valueOf(current));
-        int pad = dp(20); input.setPadding(pad,pad,pad,pad);
-        new AlertDialog.Builder(this).setTitle("记录今日金币")
-            .setMessage("请按 QQ 音乐实际显示的数量填写。")
-            .setView(input)
-            .setNegativeButton("取消", (d,w) -> {})
-            .setPositiveButton("保存", (d,w) -> {
-                String value = input.getText().toString().trim();
-                if (value.isEmpty()) { Toast.makeText(this,"请输入金币数量",Toast.LENGTH_SHORT).show(); return; }
-                try {
-                    int amount = Integer.parseInt(value);
-                    if (amount < 0 || amount > 10000000) throw new NumberFormatException();
-                    prefs.edit().putInt(coinKey(today()), amount).apply();
-                    updateCoins(); updateTrend(); Toast.makeText(this,"金币记录已保存",Toast.LENGTH_SHORT).show();
-                } catch (NumberFormatException ex) { Toast.makeText(this,"请输入有效的非负整数",Toast.LENGTH_SHORT).show(); }
-            }).show();
+        int pad = dp(20);
+        input.setPadding(pad, pad, pad, pad);
+
+        new AlertDialog.Builder(this)
+                .setTitle("记录：" + COIN_SOURCES[source])
+                .setMessage("请按 QQ 音乐实际显示的数量填写。保存会更新该来源当天的记录。")
+                .setView(input)
+                .setNegativeButton("取消", null)
+                .setPositiveButton("保存", (d, w) -> {
+                    String value = input.getText().toString().trim();
+                    if (value.isEmpty()) {
+                        Toast.makeText(this, "请输入金币数量", Toast.LENGTH_SHORT).show();
+                        return;
+                    }
+                    try {
+                        int amount = Integer.parseInt(value);
+                        if (amount < 0 || amount > 10000000) throw new NumberFormatException();
+                        prefs.edit().putInt(sourceKey(date, source), amount).apply();
+                        updateCoins();
+                        updateTrend();
+                        Toast.makeText(this, "金币来源记录已保存", Toast.LENGTH_SHORT).show();
+                    } catch (NumberFormatException ex) {
+                        Toast.makeText(this, "请输入有效的非负整数", Toast.LENGTH_SHORT).show();
+                    }
+                }).show();
     }
-    private int coinsOn(String date) { return prefs.getInt(coinKey(date), 0); }
+
+    private String sourceKey(String date, int source) {
+        return "coins_source_" + date + "_" + source;
+    }
+
+    private void ensureSourceMigration(String date) {
+        String marker = "coins_sources_initialized_" + date;
+        if (prefs.getBoolean(marker, false)) return;
+
+        int oldAmount = prefs.getInt(coinKey(date), 0);
+        SharedPreferences.Editor editor = prefs.edit();
+        if (oldAmount > 0) {
+            editor.putInt(sourceKey(date, 3), oldAmount);
+        }
+        editor.putBoolean(marker, true).apply();
+    }
+
+    private int sourceCoinsOn(String date, int source) {
+        ensureSourceMigration(date);
+        return prefs.getInt(sourceKey(date, source), 0);
+    }
+
+    private int coinsOn(String date) {
+        ensureSourceMigration(date);
+        int total = 0;
+        for (int i = 0; i < COIN_SOURCES.length; i++) {
+            total += prefs.getInt(sourceKey(date, i), 0);
+        }
+        return total;
+    }
     private void updateCoins() {
     if (coinSummary == null) return;
     java.text.SimpleDateFormat fmt = new java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.getDefault());
     java.util.Calendar c = java.util.Calendar.getInstance();
     int total7 = 0, total30 = 0, month = 0;
+    int[] sourceMonth = new int[COIN_SOURCES.length];
     int year = c.get(java.util.Calendar.YEAR);
     int monthIndex = c.get(java.util.Calendar.MONTH);
     for (int d = 0; d < 30; d++) {
-        int amount = coinsOn(fmt.format(c.getTime()));
+        String date = fmt.format(c.getTime());
+        int amount = coinsOn(date);
         total30 += amount;
         if (d < 7) total7 += amount;
-        if (c.get(java.util.Calendar.YEAR) == year && c.get(java.util.Calendar.MONTH) == monthIndex) month += amount;
+        if (c.get(java.util.Calendar.YEAR) == year && c.get(java.util.Calendar.MONTH) == monthIndex) {
+            month += amount;
+            for (int i = 0; i < COIN_SOURCES.length; i++) {
+                sourceMonth[i] += sourceCoinsOn(date, i);
+            }
+        }
         c.add(java.util.Calendar.DAY_OF_YEAR, -1);
     }
     String avg = String.format(java.util.Locale.getDefault(), "%.1f", total30 / 30.0);
-    coinSummary.setText("今日记录：" + coinsOn(today()) + "金币\n近7天累计：" + total7 + "金币\n近30天累计：" + total30 + "金币\n本月累计：" + month + "金币\n近30天日均：" + avg + "金币");
+    StringBuilder summary = new StringBuilder();
+    summary.append("今日记录：").append(coinsOn(today())).append("金币")
+            .append("\n近7天累计：").append(total7).append("金币")
+            .append("\n近30天累计：").append(total30).append("金币")
+            .append("\n本月累计：").append(month).append("金币")
+            .append("\n近30天日均：").append(avg).append("金币")
+            .append("\n\n本月来源分类：");
+    for (int i = 0; i < COIN_SOURCES.length; i++) {
+        summary.append("\n").append(COIN_SOURCES[i]).append("：")
+                .append(sourceMonth[i]).append("金币");
+    }
+    coinSummary.setText(summary.toString());
 
     updateCoinHistory();
 }
@@ -719,6 +788,7 @@ private void updateTrend() {
                 JSONObject root = new JSONObject();
                 root.put("app", "QQMusicCoinAssistant");
                 root.put("version", 1);
+                root.put("createdAt", System.currentTimeMillis());
                 JSONObject values = new JSONObject();
                 for (Map.Entry<String, ?> entry : prefs.getAll().entrySet()) {
                     Object v = entry.getValue();
@@ -806,12 +876,31 @@ private void updateTrend() {
                     }
                     restored.put(key, value);
                 }
-int coinRecordCount = 0;
+Set<String> coinDates = new HashSet<>();
+Set<String> taskDates = new HashSet<>();
 for (String key : restored.keySet()) {
-    if (key.startsWith("coins_")) coinRecordCount++;
+    if (key.matches("coins_[0-9]{4}-[0-9]{2}-[0-9]{2}")) {
+        coinDates.add(key.substring(6));
+    } else if (key.matches("coins_source_[0-9]{4}-[0-9]{2}-[0-9]{2}_[0-9]+")) {
+        coinDates.add(key.substring(13, 23));
+    }
+    if (key.matches("task_[0-9]{4}-[0-9]{2}-[0-9]{2}_[0-9]+")) {
+        taskDates.add(key.substring(5, 15));
+    }
 }
-restoreMessage += "\n备份数据条目：" + restored.size()
-        + "\n金币记录条目：" + coinRecordCount;
+int coinRecordCount = coinDates.size();
+int taskRecordCount = taskDates.size();
+long createdAt = root.optLong("createdAt", 0L);
+String backupTime = createdAt > 0
+        ? new SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault())
+                .format(new Date(createdAt))
+        : "旧版备份未记录时间";
+
+restoreMessage += "\n备份时间：" + backupTime
+        + "\n备份数据条目：" + restored.size()
+        + "\n金币记录条目：" + coinRecordCount
+        + "\n任务记录条目：" + taskRecordCount
+        + "\n\n注意：确认后将覆盖当前应用数据。建议先导出当前数据备份。";
                 new AlertDialog.Builder(this)
                     .setTitle("确认恢复数据")
                     .setMessage(restoreMessage)

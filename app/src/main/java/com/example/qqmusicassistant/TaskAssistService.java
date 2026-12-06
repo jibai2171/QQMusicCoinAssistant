@@ -41,9 +41,15 @@ public class TaskAssistService extends AccessibilityService {
         String all = visible.toString();
         Set<String> hits = new LinkedHashSet<>();
         addIfContains(hits, all, "金币", "金币/奖励");
+        addIfContains(hits, all, "金币任务", "金币任务");
+        addIfContains(hits, all, "奖励中心", "奖励中心");
         addIfContains(hits, all, "任务", "任务中心");
+        addIfContains(hits, all, "任务进度", "任务进度");
         addIfContains(hits, all, "签到", "签到任务");
+        addIfContains(hits, all, "连续签到", "连续签到");
         addIfContains(hits, all, "听歌", "听歌任务");
+        addIfContains(hits, all, "累计听歌", "累计听歌");
+        addIfContains(hits, all, "有效播放", "有效播放");
         addIfContains(hits, all, "活动", "活动任务");
         StringBuilder result = new StringBuilder();
         for (String hit : hits) {
@@ -81,21 +87,28 @@ public class TaskAssistService extends AccessibilityService {
                 || text.contains("领取金币") || text.contains("去领取");
         boolean todo = text.contains("去完成") || text.contains("立即参与")
                 || text.contains("待完成") || text.contains("未完成")
-                || text.contains("开始任务");
+                || text.contains("未达成") || text.contains("开始任务");
         boolean done = text.contains("已完成") || text.contains("已领取")
-                || text.contains("已签到") || text.contains("任务完成");
+                || text.contains("已签到") || text.contains("任务完成")
+                || text.contains("已达成") || text.contains("领取成功");
+        boolean ongoing = text.contains("进行中") || text.contains("正在进行")
+                || text.contains("任务进行中");
 
         StringBuilder hints = new StringBuilder();
         if (text.contains("签到")) hints.append("签到任务、");
         if (text.contains("听歌")) hints.append("听歌任务、");
         if (text.contains("浏览")) hints.append("浏览任务、");
         if (text.contains("金币")) hints.append("金币奖励、");
+        if (text.contains("活动")) hints.append("活动任务、");
+        if (text.contains("奖励中心")) hints.append("奖励中心、");
+        if (text.contains("任务进度")) hints.append("任务进度、");
         if (hints.length() > 0) hints.setLength(hints.length() - 1);
 
         String status;
         if (claim) status = "出现领取提示，请核对条件后自行领取";
-        else if (todo) status = "发现待完成提示，请查看任务要求";
+        else if (todo) status = "发现待完成或未达成提示，请查看任务要求";
         else if (done) status = "出现已完成提示，请核对实际状态";
+        else if (ongoing) status = "任务可能正在进行，请查看当前进度";
         else status = "暂未发现明确的任务状态";
 
         if (hints.length() > 0) return status + "；识别类别：" + hints;

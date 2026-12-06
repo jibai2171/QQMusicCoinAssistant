@@ -98,7 +98,7 @@ jobs:
       - name: Upload APK and checksum
         uses: actions/upload-artifact@v4
         with:
-          name: QQMusicCoinAssistant-V2.0.1-apk
+          name: QQMusicCoinAssistant-V2.1.0-apk
           path: build-artifact/*
           if-no-files-found: error
           retention-days: 14

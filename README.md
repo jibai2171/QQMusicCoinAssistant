@@ -1,7 +1,13 @@
-# QQ音乐金币助手 V2.0.1
+# QQ音乐金币助手 V2.1.0
+
+## V2.1.0 修订
+- 版本升级为 versionCode 22、versionName 2.1.0。
+- 新增金币来源分类，并兼容旧版每日金币数据。
+- 增强备份恢复预览，显示备份时间、数据摘要和覆盖提醒。
+- 扩充 QQ 音乐任务关键词与状态识别，保持只读观察。
 
 ## V2.0.1 修订
-- 统一当前版本信息：versionCode 21、versionName 2.0.1。
+- 统一当前版本信息：versionCode 22、versionName 2.1.0。
 - 完善金币统计，支持近 30 天明细、近 7 天/30 天及本月累计。
 - 支持 JSON 数据备份、恢复、校验及备份历史查看。
 - 增加只读任务关键词识别、任务状态提示和最近 10 条类别变化历史。
@@ -73,7 +79,7 @@ Android 原生 Java 项目，面向 Android 15/16/17；最低支持 Android 6.0�
 1. 将本项目文件上传到你自己的 GitHub 仓库（默认分支 `main`）。
 2. 打开仓库的 **Actions** 页面，选择 **Build Android APK**。
 3. 点击 **Run workflow**。工作流会安装 JDK、Gradle 和 Android SDK；普通推送及手动运行构建固定签名的 Release APK，Pull Request 仅构建 Debug APK。
-4. 成功后打开该次运行记录，在 Artifacts 中下载 `QQMusicCoinAssistant-V2.0.1-apk`，解压得到 `app-release.apk`。
+4. 成功后打开该次运行记录，在 Artifacts 中下载 `QQMusicCoinAssistant-V2.1.0-apk`，解压得到 `app-release.apk`。
 
 推送到 `main` 分支也会自动触发构建。CI 构建通过不等同于真机测试通过。
 
@@ -88,8 +94,8 @@ Android 原生 Java 项目，面向 Android 15/16/17；最低支持 Android 6.0�
 - applicationId：`com.example.qqmusicassistant`
 - compileSdk / targetSdk：35
 - minSdk：23
-- versionName: 2.0.1
-- versionCode: 21
+- versionName: 2.1.0
+- versionCode: 22
 - APK 类型：Release 构建，使用 GitHub Secrets 中配置的固定签名密钥签名；非 Play 商店发布版本。
 
 
