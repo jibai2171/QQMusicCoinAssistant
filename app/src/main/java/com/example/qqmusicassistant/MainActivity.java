@@ -5,6 +5,8 @@ import android.app.TimePickerDialog;
 import android.app.AlertDialog;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.database.Cursor;
+import android.provider.OpenableColumns;
 import android.os.Bundle;
 
 import org.json.JSONArray;
@@ -149,6 +151,7 @@ LinearLayout trendPanel = panel();
             i.setType("application/json");
             startActivityForResult(i, 7002);
         });
+        addButton(root, "查看备份历史", v -> showBackupHistory());
 
         LinearLayout accessPanel = panel();
         accessPanel.addView(text("无障碍识别服务",15,true));
@@ -399,6 +402,72 @@ private void updateTrend() {
     private TextView text(String s,int size,boolean bold) { TextView t=new TextView(this); t.setText(s); t.setTextSize(size); t.setTextColor(Color.DKGRAY); if(bold)t.setTypeface(null,Typeface.BOLD); return t; }
     private void addButton(LinearLayout root,String label,View.OnClickListener listener) { Button b=new Button(this); b.setText(label); b.setAllCaps(false); b.setTextSize(14); b.setTextColor(Color.WHITE); b.setBackground(bg(Color.rgb(22,145,119),13)); LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,dp(49)); lp.topMargin=dp(9); root.addView(b,lp); b.setOnClickListener(listener); }
 
+    // Keep backup history separate from the restorable app data so prefs.clear()
+    // during restore cannot erase the local history.
+    private SharedPreferences backupHistoryPrefs() {
+        return getSharedPreferences(PREF + "_backup_history", MODE_PRIVATE);
+    }
+
+    private void saveBackupHistory(android.net.Uri uri, int dataCount) throws Exception {
+        String fileName = uri.getLastPathSegment();
+        try (Cursor cursor = getContentResolver().query(uri,
+                new String[]{OpenableColumns.DISPLAY_NAME}, null, null, null)) {
+            if (cursor != null && cursor.moveToFirst()) {
+                int index = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME);
+                if (index >= 0) fileName = cursor.getString(index);
+            }
+        }
+        if (fileName == null || fileName.trim().isEmpty()) fileName = "未知文件名";
+
+        SharedPreferences historyPrefs = backupHistoryPrefs();
+        JSONArray old = new JSONArray(historyPrefs.getString("items", "[]"));
+        JSONArray updated = new JSONArray();
+        updated.put(new JSONObject()
+                .put("time", System.currentTimeMillis())
+                .put("name", fileName)
+                .put("count", dataCount));
+        for (int i = 0; i < old.length() && updated.length() < 20; i++) {
+            updated.put(old.getJSONObject(i));
+        }
+        if (!historyPrefs.edit().putString("items", updated.toString()).commit()) {
+            throw new Exception("备份已写入，但备份历史保存失败");
+        }
+    }
+
+    private void showBackupHistory() {
+        try {
+            JSONArray items = new JSONArray(
+                    backupHistoryPrefs().getString("items", "[]"));
+            if (items.length() == 0) {
+                new AlertDialog.Builder(this)
+                        .setTitle("备份历史")
+                        .setMessage("暂无备份记录")
+                        .setPositiveButton("确定", null)
+                        .show();
+                return;
+            }
+            StringBuilder message = new StringBuilder();
+            SimpleDateFormat fmt = new SimpleDateFormat(
+                    "yyyy-MM-dd HH:mm:ss", Locale.getDefault());
+            for (int i = 0; i < items.length(); i++) {
+                JSONObject item = items.getJSONObject(i);
+                if (i > 0) message.append("\\n\\n");
+                message.append(i + 1).append(". ")
+                        .append(fmt.format(new Date(item.getLong("time"))))
+                        .append("\\n文件：").append(item.optString("name", "未知文件名"))
+                        .append("\\n数据条目：").append(item.optInt("count", 0));
+            }
+            new AlertDialog.Builder(this)
+                    .setTitle("备份历史（最近最多 20 次）")
+                    .setMessage(message.toString())
+                    .setPositiveButton("确定", null)
+                    .show();
+        } catch (Exception ex) {
+            Toast.makeText(this, "读取备份历史失败：" + ex.getMessage(),
+                    Toast.LENGTH_LONG).show();
+        }
+    }
+
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
@@ -442,7 +511,9 @@ private void updateTrend() {
                 try (OutputStream out = getContentResolver().openOutputStream(data.getData())) {
                     if (out == null) throw new Exception("无法创建备份文件");
                     out.write(root.toString(2).getBytes("UTF-8"));
+                    out.flush();
                 }
+                saveBackupHistory(data.getData(), values.length());
                 Toast.makeText(this, "数据备份成功", Toast.LENGTH_LONG).show();
             } else if (requestCode == 7002) {
                 ByteArrayOutputStream buffer = new ByteArrayOutputStream();
