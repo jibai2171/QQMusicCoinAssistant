@@ -6,6 +6,17 @@ import android.app.AlertDialog;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.os.Bundle;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Map;
+import java.util.Set;
+
 import android.provider.Settings;
 import android.view.View;
 import android.widget.Button;
@@ -64,7 +75,7 @@ public class MainActivity extends Activity {
             });
         }
         TextView title = new TextView(this); title.setText("♫  QQ音乐金币助手"); title.setTextSize(24); title.setTypeface(null,Typeface.BOLD); title.setTextColor(Color.rgb(27,45,55)); root.addView(title);
-        TextView sub = new TextView(this); sub.setText("V1.9.9  ·  自定义每日提醒时间"); sub.setTextSize(13); sub.setTextColor(Color.GRAY); sub.setPadding(0,dp(5),0,dp(16)); root.addView(sub);
+        TextView sub = new TextView(this); sub.setText("V2.0.0  ·  自定义每日提醒时间"); sub.setTextSize(13); sub.setTextColor(Color.GRAY); sub.setPadding(0,dp(5),0,dp(16)); root.addView(sub);
         LinearLayout panel = panel();
         TextView h = text("今日任务进度",17,true); panel.addView(h);
         dayLabel = text(today(),12,false); dayLabel.setTextColor(Color.GRAY); dayLabel.setPadding(0,dp(4),0,0); panel.addView(dayLabel);
@@ -99,6 +110,21 @@ public class MainActivity extends Activity {
         LinearLayout.LayoutParams hp = new LinearLayout.LayoutParams(-1,-2); hp.topMargin=dp(12); root.addView(histPanel,hp);
         addButton(root,"记录今日金币",v -> recordCoins());
         addButton(root,"打开 QQ 音乐",v -> openMusic());
+
+        addButton(root, "导出数据备份", v -> {
+            Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+            i.addCategory(Intent.CATEGORY_OPENABLE);
+            i.setType("application/json");
+            i.putExtra(Intent.EXTRA_TITLE, "QQMusicCoinAssistant-backup.json");
+            startActivityForResult(i, 7001);
+        });
+        addButton(root, "导入数据恢复", v -> {
+            Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+            i.addCategory(Intent.CATEGORY_OPENABLE);
+            i.setType("application/json");
+            startActivityForResult(i, 7002);
+        });
+
         LinearLayout accessPanel = panel();
         accessPanel.addView(text("无障碍识别服务",15,true));
         accessibilityStatus = text("正在检查服务状态…",13,false);
@@ -319,6 +345,123 @@ public class MainActivity extends Activity {
     private LinearLayout panel() { LinearLayout l=new LinearLayout(this); l.setOrientation(LinearLayout.VERTICAL); l.setPadding(dp(15),dp(14),dp(15),dp(14)); l.setBackground(bg(Color.WHITE,16)); return l; }
     private TextView text(String s,int size,boolean bold) { TextView t=new TextView(this); t.setText(s); t.setTextSize(size); t.setTextColor(Color.DKGRAY); if(bold)t.setTypeface(null,Typeface.BOLD); return t; }
     private void addButton(LinearLayout root,String label,View.OnClickListener listener) { Button b=new Button(this); b.setText(label); b.setAllCaps(false); b.setTextSize(14); b.setTextColor(Color.WHITE); b.setBackground(bg(Color.rgb(22,145,119),13)); LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,dp(49)); lp.topMargin=dp(9); root.addView(b,lp); b.setOnClickListener(listener); }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (resultCode != RESULT_OK || data == null || data.getData() == null) return;
+        try {
+            if (requestCode == 7001) {
+                JSONObject root = new JSONObject();
+                root.put("app", "QQMusicCoinAssistant");
+                root.put("version", 1);
+                JSONObject values = new JSONObject();
+                for (Map.Entry<String, ?> entry : prefs.getAll().entrySet()) {
+                    Object v = entry.getValue();
+                    JSONObject item = new JSONObject();
+                    if (v instanceof String) {
+                        item.put("type", "String");
+                        item.put("value", v);
+                    } else if (v instanceof Boolean) {
+                        item.put("type", "Boolean");
+                        item.put("value", v);
+                    } else if (v instanceof Integer) {
+                        item.put("type", "Integer");
+                        item.put("value", v);
+                    } else if (v instanceof Long) {
+                        item.put("type", "Long");
+                        item.put("value", v);
+                    } else if (v instanceof Float) {
+                        item.put("type", "Float");
+                        item.put("value", ((Float) v).doubleValue());
+                    } else if (v instanceof Set) {
+                        item.put("type", "Set");
+                        JSONArray a = new JSONArray();
+                        for (Object x : (Set<?>) v) a.put(String.valueOf(x));
+                        item.put("value", a);
+                    } else {
+                        throw new Exception("备份中存在不支持的数据类型");
+                    }
+                    values.put(entry.getKey(), item);
+                }
+                root.put("data", values);
+                try (OutputStream out = getContentResolver().openOutputStream(data.getData())) {
+                    if (out == null) throw new Exception("无法创建备份文件");
+                    out.write(root.toString(2).getBytes("UTF-8"));
+                }
+                Toast.makeText(this, "数据备份成功", Toast.LENGTH_LONG).show();
+            } else if (requestCode == 7002) {
+                ByteArrayOutputStream buffer = new ByteArrayOutputStream();
+                try (InputStream in = getContentResolver().openInputStream(data.getData())) {
+                    if (in == null) throw new Exception("无法读取备份文件");
+                    byte[] chunk = new byte[4096];
+                    int n;
+                    while ((n = in.read(chunk)) != -1) buffer.write(chunk, 0, n);
+                }
+                JSONObject root = new JSONObject(buffer.toString("UTF-8"));
+                if (!"QQMusicCoinAssistant".equals(root.optString("app"))
+                        || root.optInt("version", -1) != 1
+                        || !root.has("data")) {
+                    throw new Exception("备份文件格式不正确");
+                }
+                JSONObject values = root.getJSONObject("data");
+                Map<String, Object> restored = new HashMap<>();
+                java.util.Iterator<String> keys = values.keys();
+                while (keys.hasNext()) {
+                    String key = keys.next();
+                    JSONObject item = values.getJSONObject(key);
+                    String type = item.getString("type");
+                    Object value;
+                    switch (type) {
+                        case "String": value = item.getString("value"); break;
+                        case "Boolean": value = item.getBoolean("value"); break;
+                        case "Integer": value = item.getInt("value"); break;
+                        case "Long": value = item.getLong("value"); break;
+                        case "Float": value = (float) item.getDouble("value"); break;
+                        case "Set":
+                            JSONArray a = item.getJSONArray("value");
+                            Set<String> set = new HashSet<>();
+                            for (int j = 0; j < a.length(); j++) set.add(a.getString(j));
+                            value = set;
+                            break;
+                        default: throw new Exception("备份包含未知数据类型");
+                    }
+                    restored.put(key, value);
+                }
+                new AlertDialog.Builder(this)
+                    .setTitle("确认恢复数据")
+                    .setMessage("恢复将替换当前任务、金币、提醒和识别记录，是否继续？")
+                    .setNegativeButton("取消", null)
+                    .setPositiveButton("确认恢复", (dialog, which) -> {
+                        SharedPreferences.Editor e = prefs.edit().clear();
+                        for (Map.Entry<String, Object> entry : restored.entrySet()) {
+                            Object v = entry.getValue();
+                            String k = entry.getKey();
+                            if (v instanceof String) e.putString(k, (String) v);
+                            else if (v instanceof Boolean) e.putBoolean(k, (Boolean) v);
+                            else if (v instanceof Integer) e.putInt(k, (Integer) v);
+                            else if (v instanceof Long) e.putLong(k, (Long) v);
+                            else if (v instanceof Float) e.putFloat(k, (Float) v);
+                            else if (v instanceof Set) {
+                                @SuppressWarnings("unchecked")
+   Set<String> set = (Set<String>) v;
+                                e.putStringSet(k, set);
+                            }
+                        }
+                        if (e.commit()) {
+                            ensureToday();
+                            refresh();
+                            Toast.makeText(this, "数据恢复成功", Toast.LENGTH_LONG).show();
+                        } else {
+                            Toast.makeText(this, "恢复失败，请检查存储空间", Toast.LENGTH_LONG).show();
+                        }
+                    }).show();
+            }
+        } catch (Exception ex) {
+            Toast.makeText(this, "备份操作失败：" + ex.getMessage(), Toast.LENGTH_LONG).show();
+        }
+    }
+
     private GradientDrawable bg(int color,int radius) { GradientDrawable d=new GradientDrawable(); d.setColor(color); d.setCornerRadius(dp(radius)); return d; }
     private int dp(int x) { return (int)(x*getResources().getDisplayMetrics().density+0.5f); }
 }

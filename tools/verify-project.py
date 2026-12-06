@@ -20,10 +20,10 @@ service = (ROOT / "app/src/main/java/com/example/qqmusicassistant/TaskAssistServ
 reminder = (ROOT / "app/src/main/java/com/example/qqmusicassistant/ReminderReceiver.java").read_text(encoding="utf-8")
 workflow = (ROOT / ".github/workflows/build-apk.yml").read_text(encoding="utf-8")
 
-assert re.search(r"versionCode\s+19\b", build)
-assert re.search(r"versionName\s+'1.9.9'", build)
+assert re.search(r"versionCode\s+20\b", build)
+assert re.search(r"versionName\s+'2.0.0'", build)
 assert "V1.9.8" in readme and "1.9.7" in readme
-assert "V1.9.9" in activity
+assert "V2.0.0" in activity
 assert "TimePickerDialog" in activity and "chooseReminderTime" in activity
 assert 'prefs.getInt("reminder_hour", 10)' in activity
 assert 'prefs.getInt("reminder_minute", 0)' in activity
@@ -37,7 +37,7 @@ assert "versionCode：19" in readme
 assert "versionName：1.9.9" in readme
 assert "versionCode：16" not in readme
 assert "pull_request:" in workflow
-assert "QQMusicCoinAssistant-V1.9.9-apk" in workflow
+assert "QQMusicCoinAssistant-V2.0.0-apk" in workflow
 manifest = ET.parse(ROOT / "app/src/main/AndroidManifest.xml").getroot()
 android_ns = "{http://schemas.android.com/apk/res/android}"
 permissions = {node.attrib.get(android_ns + "name") for node in manifest.findall("uses-permission")}
